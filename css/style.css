@@ -635,3 +635,12 @@ html, body { font-family: var(--ui); }
 .dk-top .pill, .dk-top .btn, .dk-top .zk-kk, .dk-top .dk-count { white-space: nowrap; }
 .dk-top .pill { font-size: 13px; padding: 3px 10px; }
 .dk-top { gap: 10px; }
+
+/* ---------- CPUのつよさ（教科えらびの下） ---------- */
+.cpu-lv { display: flex; align-items: center; justify-content: center; gap: 10px; margin: -6px 0 22px; }
+.cpu-lv > span { font-family: var(--ui); font-weight: 700; font-size: 15px; color: #c9cfe8; margin-right: 6px; }
+.cpu-lv .lv { font-family: var(--ui); font-weight: 900; font-size: 17px; color: #e8ecff; padding: 6px 18px; border-radius: 99px;
+  border: 1px solid #d9b66055; background: #16204acc; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.cpu-lv .lv i { font-style: normal; font-size: 12px; color: #d9b66099; letter-spacing: -1px; }
+.cpu-lv .lv.on { color: #1a1206; background: linear-gradient(180deg, #f4dc93, #d9b660); border-color: #f4dc93; box-shadow: 0 0 14px #d9b66088; }
+.cpu-lv .lv.on i { color: #6b4a12; }

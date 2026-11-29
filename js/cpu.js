@@ -2,7 +2,14 @@
 import { CARD } from './cards.js';
 import { canPlay, canAttack, attackTargets, validTargets, findCreature, atkOf, defOf, opp } from './game.js';
 
-export const CPU_CORRECT_RATE = 0.5;
+// CPUの強さ。rate＝問題に正解する確率、pick＝問題のえらび方、miss＝攻撃できるのにうっかり見のがす確率
+export const CPU_LEVELS = {
+  easy: { name: 'やさしい', rate: 0.3, pick: 'random', miss: 0.3 },
+  normal: { name: 'ふつう', rate: 0.5, pick: 'lean', miss: 0 },
+  hard: { name: 'つよい', rate: 0.75, pick: 'hard', miss: 0 },
+};
+let lv = CPU_LEVELS.normal;
+export function setCpuLevel(k) { lv = CPU_LEVELS[k] || CPU_LEVELS.normal; }
 
 // 次にすること1つ（なければ ターン終わり）
 export function cpuNext(g, ci) {
@@ -31,6 +38,7 @@ export function cpuNext(g, ci) {
   // 2) 攻撃：勝てる相手か、直接攻撃
   for (const c of me.field) {
     if (!canAttack(g, ci, c.uid)) continue;
+    if (lv.miss && Math.random() < lv.miss) continue; // やさしい：ときどき見のがす
     const ts = attackTargets(g, ci, c.uid);
     if (ts[0] === 'life') return { type: 'attack', uid: c.uid, target: 'life' };
     // 守備力より攻撃力が大きい相手のうち、いちばん強いもの
@@ -57,8 +65,10 @@ function worthPlaying(g, ci, c) {
   }
 }
 
-// 問題えらび：答えが長い（むずかしそうな）ものを少し選びやすく
+// 問題えらび：やさしい＝てきとう、ふつう＝答えが長い（むずかしそうな）ものを少し選びやすく、つよい＝いちばん長いもの
 export function cpuPick(choices) {
+  if (lv.pick === 'random') return Math.floor(Math.random() * choices.length);
+  if (lv.pick === 'hard') return choices.reduce((best, q, i) => (q.a.length > choices[best].a.length ? i : best), 0);
   const w = choices.map((q) => 1 + q.a.length / 4);
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; }
@@ -66,5 +76,5 @@ export function cpuPick(choices) {
 }
 
 export function cpuAnswer(q) {
-  return Math.random() < CPU_CORRECT_RATE ? q.a : null;
+  return Math.random() < lv.rate ? q.a : null;
 }

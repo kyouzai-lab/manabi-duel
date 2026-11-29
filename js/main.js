@@ -2,7 +2,7 @@
 // ちがうのは「行動の届け方」だけ：練習はその場で反映、オンラインは記録（log）に書いて2台で同じ順に反映する。
 import { CARD, SUBJECTS, cardText, cardShort, orbHTML, EMBLEM } from './cards.js';
 import * as G from './game.js';
-import { cpuNext, cpuPick, cpuAnswer } from './cpu.js';
+import { cpuNext, cpuPick, cpuAnswer, CPU_LEVELS, setCpuLevel } from './cpu.js';
 import { hasKanji } from './judge.js';
 import * as Net from './online/net.js';
 import { ONLINE } from './online/config.js';
@@ -150,12 +150,21 @@ $('subj-grid').onclick = (e) => toggleSubject(e, $('subj-grid'));
 $('btn-subj-back').onclick = () => goHome();
 $('subj-deck').addEventListener('click', (e) => { if (e.target.closest('[data-deck]')) CU.openDeck(() => { renderSubjects($('subj-grid')); show('s-subject'); }); });
 $('btn-subj-go').onclick = () => { store.set('subjects', mySubjects.join('')); startCpuGame(); };
+// CPUの強さ（やさしい・ふつう・つよい）。えらんだものは覚えておく
+const cpuLv = () => (CPU_LEVELS[store.get('cpuLevel')] ? store.get('cpuLevel') : 'normal');
+function renderCpuLv() {
+  $('cpu-lv').innerHTML = '<span>CPUのつよさ</span>' + Object.entries(CPU_LEVELS)
+    .map(([k, v], i) => `<button class="lv ${k === cpuLv() ? 'on' : ''}" data-lv="${k}"><i>${'★'.repeat(i + 1)}</i>${v.name}</button>`).join('');
+}
+renderCpuLv();
+$('cpu-lv').onclick = (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; store.set('cpuLevel', b.dataset.lv); renderCpuLv(); };
 
 function startCpuGame() {
   mode = 'cpu'; ME = 0; OPP = 1;
   const cpuSub = Object.keys(SUBJECTS).sort(() => Math.random() - 0.5).slice(0, 2);
   const decks = [CU.myDeck(mySubjects), CU.cpuDeck(cpuSub)]; // CPU はあなたの集めたぐあいに合わせる
-  g = G.newGame({ seed: (Math.random() * 2 ** 32) >>> 0, names: [myName(), 'CPU'], subjects: [mySubjects.slice(), cpuSub], first: Math.random() < 0.5 ? 0 : 1, decks });
+  setCpuLevel(cpuLv());
+  g = G.newGame({ seed: (Math.random() * 2 ** 32) >>> 0, names: [myName(), `CPU（${CPU_LEVELS[cpuLv()].name}）`], subjects: [mySubjects.slice(), cpuSub], first: Math.random() < 0.5 ? 0 : 1, decks });
   beginGame();
 }
 function beginGame() {
