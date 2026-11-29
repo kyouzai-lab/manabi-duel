@@ -644,3 +644,8 @@ html, body { font-family: var(--ui); }
 .cpu-lv .lv i { font-style: normal; font-size: 12px; color: #d9b66099; letter-spacing: -1px; }
 .cpu-lv .lv.on { color: #1a1206; background: linear-gradient(180deg, #f4dc93, #d9b660); border-color: #f4dc93; box-shadow: 0 0 14px #d9b66088; }
 .cpu-lv .lv.on i { color: #6b4a12; }
+.cpu-lv .lv i + *, .cpu-lv [data-turns] i { margin-left: 2px; }
+#s-subject .cpu-lv + .cpu-lv { margin-top: -12px; }
+#s-room .subj-grid.small { margin-top: 18px; }
+/* まんなかの線の右の記録：ターンのメダルにかぶらないように、はばを決めて長い文は「…」 */
+.band .log { flex: 0 1 286px; max-width: 286px; margin-left: auto; margin-right: 8px; }

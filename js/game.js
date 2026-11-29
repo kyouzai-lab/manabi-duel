@@ -8,6 +8,10 @@ export const LIFE = 4000;
 export const MANA_MAX = 8;
 export const FIELD_MAX = 5;
 export const TURN_LIMIT = 20; // それぞれ10回ずつ
+export const TURN_SHORT = 10; // みじかい試合（それぞれ5回ずつ）
+// みじかい試合は、ライフを少なく・マナを2つ多くして、10ターンでも決着がつきやすくする（sim で6割がライフ0で決着）
+export const SHORT_LIFE = 3000;
+export const SHORT_MANA = 2;
 export const HAND_START = 4;
 export const PICK_SEC = 15;
 export const ANSWER_SEC = 12;
@@ -15,17 +19,18 @@ export const ANSWER_SEC = 12;
 const r50 = (n) => Math.round(n / 50) * 50;
 
 // decks：それぞれのデッキ（カード id 30枚）。ないときは教科からランダムに組む
-export function newGame({ seed, names, subjects, first, decks }) {
+export function newGame({ seed, names, subjects, first, decks, turns }) {
   const rand = makeRng(seed);
   const g = {
-    rand, turn: 1, active: first, first, phase: 'main', duel: null,
+    rand, turn: 1, active: first, first, phase: 'main', duel: null, turnLimit: turns === TURN_SHORT ? TURN_SHORT : TURN_LIMIT,
     log: [], uid: 1, used: {}, history: [], winner: null, endReason: '',
     players: [],
   };
+  g.lifeMax = g.turnLimit === TURN_SHORT ? SHORT_LIFE : LIFE;
   for (let i = 0; i < 2; i++) {
     const ids = decks?.[i]?.length ? decks[i].filter((id) => CARD[id]) : buildDeck(subjects[i], rand);
     const deck = shuffle(ids.map((id) => ({ uid: g.uid++, id })), rand);
-    g.players.push({ name: names[i], subjects: subjects[i], life: LIFE, mana: 0, manaMax: 0, deck, hand: [], field: [], turns: 0, barrier: 0, aim: 0, manaNext: 0 });
+    g.players.push({ name: names[i], subjects: subjects[i], life: g.lifeMax, mana: 0, manaMax: 0, deck, hand: [], field: [], turns: 0, barrier: 0, aim: 0, manaNext: 0 });
   }
   for (let i = 0; i < 2; i++) {
     const n = HAND_START + (i === first ? 0 : 1); // 後攻は1枚多い
@@ -83,7 +88,7 @@ function removeCreature(g, owner, uid) {
 function startTurn(g, isFirst) {
   const p = P(g, g.active);
   p.turns++;
-  p.manaMax = Math.min(p.turns, MANA_MAX);
+  p.manaMax = Math.min(p.turns + (g.turnLimit === TURN_SHORT ? SHORT_MANA : 0), MANA_MAX);
   p.mana = p.manaMax + (g.active !== g.first && p.turns === 1 ? 1 : 0) + (p.manaNext || 0); // 後攻の1ターン目だけマナ+1。呪文の「マナ＋」もここで足す
   p.manaNext = 0;
   for (const c of p.field) { c.tired = false; c.attacks = 0; }
@@ -428,7 +433,7 @@ export function endTurn(g, pi) {
   const p = P(g, pi);
   for (const c of p.field) { c.boost = 0; c.seal = null; }
   p.aim = 0;
-  if (g.turn >= TURN_LIMIT) {
+  if (g.turn >= g.turnLimit) {
     g.phase = 'over';
     const [a, b] = g.players.map((x) => x.life);
     g.winner = a === b ? -1 : a > b ? 0 : 1;

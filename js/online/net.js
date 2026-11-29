@@ -61,10 +61,11 @@ export const watchRoom = (db, code, cb) => db.listen(R(code), cb);
 export const setMe = (db, code, patch) => db.update(R(code, `members/${db.uid}`), patch);
 
 // ホスト：2人ともじゅんびOKになったら試合を始める
-export async function startGame(db, code, room) {
+export async function startGame(db, code, room, short = false) {
   const order = Object.entries(room.members).filter(([, m]) => !m.left).sort((a, b) => a[1].joinedAt - b[1].joinedAt).map(([uid]) => uid);
   if (order[0] !== db.uid) order.reverse();
-  const game = { seed: (Math.random() * 2 ** 32) >>> 0, first: Math.random() < 0.5 ? 0 : 1, order, at: db.now() };
+  // 試合の長さは seed の奇数・偶数で伝える（奇数＝みじかい10ターン）。Firebase のルールを変えずにすむように
+  const game = { seed: Math.floor(Math.random() * 2 ** 31) * 2 + (short ? 1 : 0), first: Math.random() < 0.5 ? 0 : 1, order, at: db.now() };
   await db.remove(R(code, 'log')); // 前の試合の記録が残っていたら消す
   await db.set(R(code, 'game'), game);
   await db.update(R(code, 'meta'), { status: 'playing' });

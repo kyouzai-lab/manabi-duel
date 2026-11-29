@@ -55,7 +55,7 @@ function worthPlaying(g, ci, c) {
   const me = g.players[ci];
   if (c.type === 'creature') return true;
   switch (c.fx) {
-    case 'heal': return me.life <= 3000;
+    case 'heal': return me.life <= (g.lifeMax || 4000) * 0.75;
     case 'barrier': return !me.barrier;
     case 'aim': return me.field.some((x) => canAttack(g, ci, x.uid));
     case 'boost': return me.field.some((x) => canAttack(g, ci, x.uid));

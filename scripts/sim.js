@@ -6,6 +6,7 @@ import { CARDS } from '../js/cards.js';
 
 // デッキ：random=いまのランダム（カード集めなし） / base=基本カードだけ / old=前の80枚ぜんぶ / full=120枚ぜんぶそろった
 //   node scripts/sim.js 500 base full  … A は基本カードだけ、B は全部そろった
+//   TURNS=10 node scripts/sim.js 500 full full  … みじかい試合（10ターン）
 const MODE = [process.argv[3] || 'random', process.argv[4] || process.argv[3] || 'random'];
 const FULL = fresh(); for (const c of CARDS) FULL.own[c.id] = MAX_COPY;
 const BASE = fresh();
@@ -19,7 +20,7 @@ const stats = { turns: [], questions: [], ends: { life: 0, turns: 0 }, firstWins
 for (let k = 0; k < N; k++) {
   const pick2 = () => { const s = SUBJ.slice().sort(() => Math.random() - 0.5); return s.slice(0, 2); };
   const subjects = [pick2(), pick2()];
-  const g = newGame({ seed: (Math.random() * 2 ** 32) >>> 0, names: ['A', 'B'], subjects, first: k % 2, decks: [deckFor(MODE[0], subjects[0]), deckFor(MODE[1], subjects[1])] });
+  const g = newGame({ seed: (Math.random() * 2 ** 32) >>> 0, names: ['A', 'B'], subjects, first: k % 2, decks: [deckFor(MODE[0], subjects[0]), deckFor(MODE[1], subjects[1])], turns: Number(process.env.TURNS) || 20 });
   let guard = 0;
   while (g.phase !== 'over') {
     if (++guard > 5000) throw new Error('終わらない');
@@ -46,4 +47,4 @@ for (let k = 0; k < N; k++) {
 const avg = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
 console.log(`デッキ A=${MODE[0]} B=${MODE[1]}  Aの勝ち ${(stats.aWins / N * 100).toFixed(0)}%`);
 console.log(`${N}試合  平均ターン ${avg(stats.turns)}  平均の出題 ${avg(stats.questions)}問`);
-console.log(`ライフ0で決着 ${stats.ends.life}  20ターンで決着 ${stats.ends.turns}  先攻の勝ち ${(stats.firstWins / N * 100).toFixed(0)}%  引き分け ${stats.draws}`);
+console.log(`ライフ0で決着 ${stats.ends.life}  ターン切れで決着 ${stats.ends.turns}  先攻の勝ち ${(stats.firstWins / N * 100).toFixed(0)}%  引き分け ${stats.draws}`);

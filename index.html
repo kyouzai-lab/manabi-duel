@@ -8,7 +8,7 @@
 <title>マナビデュエル</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div id="stage">
@@ -40,6 +40,7 @@
     <div class="subj-grid" id="subj-grid"></div>
     <p class="deck-note" id="subj-deck"></p>
     <div class="cpu-lv" id="cpu-lv"></div>
+    <div class="cpu-lv" id="subj-turns"></div>
     <div class="row-btns"><button class="btn ghost" id="btn-subj-back">もどる</button><button class="btn gold big" id="btn-subj-go" disabled>たいせん開始</button></div>
   </section>
 
@@ -63,6 +64,7 @@
     <div class="rm-members" id="rm-members"></div>
     <div class="subj-grid small" id="rm-subj"></div>
     <p class="deck-note" id="rm-deck"></p>
+    <div class="cpu-lv" id="rm-turns" hidden></div>
     <div class="row-btns"><button class="btn ghost" id="rm-leave">部屋から出る</button><button class="btn gold big" id="rm-ready" disabled>じゅんびOK</button></div>
     <p class="rm-note" id="rm-note"></p>
   </section>
@@ -111,6 +113,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

@@ -157,6 +157,15 @@ function renderCpuLv() {
     .map(([k, v], i) => `<button class="lv ${k === cpuLv() ? 'on' : ''}" data-lv="${k}"><i>${'★'.repeat(i + 1)}</i>${v.name}</button>`).join('');
 }
 renderCpuLv();
+// 試合の長さ（20ターン・10ターン）。CPU対戦と、ともだち対戦の部屋をつくった人がえらぶ
+const turnsPick = () => (store.get('turns') === String(G.TURN_SHORT) ? G.TURN_SHORT : G.TURN_LIMIT);
+function renderTurns() {
+  const h = '<span>試合の長さ</span>' + [[G.TURN_LIMIT, 'ふつう'], [G.TURN_SHORT, 'みじかい']]
+    .map(([n, t]) => `<button class="lv ${n === turnsPick() ? 'on' : ''}" data-turns="${n}">${t}<i>${n}ターン</i></button>`).join('');
+  for (const id of ['subj-turns', 'rm-turns']) $(id).innerHTML = h;
+}
+renderTurns();
+for (const id of ['subj-turns', 'rm-turns']) $(id).onclick = (e) => { const b = e.target.closest('[data-turns]'); if (!b) return; store.set('turns', b.dataset.turns); renderTurns(); };
 $('cpu-lv').onclick = (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; store.set('cpuLevel', b.dataset.lv); renderCpuLv(); };
 
 function startCpuGame() {
@@ -164,7 +173,7 @@ function startCpuGame() {
   const cpuSub = Object.keys(SUBJECTS).sort(() => Math.random() - 0.5).slice(0, 2);
   const decks = [CU.myDeck(mySubjects), CU.cpuDeck(cpuSub)]; // CPU はあなたの集めたぐあいに合わせる
   setCpuLevel(cpuLv());
-  g = G.newGame({ seed: (Math.random() * 2 ** 32) >>> 0, names: [myName(), `CPU（${CPU_LEVELS[cpuLv()].name}）`], subjects: [mySubjects.slice(), cpuSub], first: Math.random() < 0.5 ? 0 : 1, decks });
+  g = G.newGame({ turns: turnsPick(), seed: (Math.random() * 2 ** 32) >>> 0, names: [myName(), `CPU（${CPU_LEVELS[cpuLv()].name}）`], subjects: [mySubjects.slice(), cpuSub], first: Math.random() < 0.5 ? 0 : 1, decks });
   beginGame();
 }
 function beginGame() {
@@ -241,6 +250,7 @@ function renderRoom(room, canStart = true) {
     return `<div class="rm-m ${v.ready ? 'ready' : ''}"><b>${esc(v.name)}</b>${uid === net.db.uid ? '<span class="you">あなた</span>' : ''}${subj || '<span class="muted">教科をえらび中</span>'}
       <span class="st">${v.ready ? 'じゅんびOK' : v.online === false ? '通信が切れている' : 'じゅんび中'}</span></div>`;
   }).join('');
+  $('rm-turns').hidden = room.meta?.host !== net.db.uid; // 試合の長さは部屋をつくった人がえらぶ
   const btn = $('rm-ready');
   btn.disabled = mySubjects.length !== 2 || list.length < 2;
   btn.textContent = me?.ready ? 'じゅんびOK をやめる' : 'じゅんびOK';
@@ -248,7 +258,7 @@ function renderRoom(room, canStart = true) {
   $('rm-note').textContent = list.length < 2 ? '' : list.every(([, m]) => m.ready) ? '始まるよ！' : '2人とも「じゅんびOK」で始まる';
   // ホストが試合を始める
   if (canStart && room.meta?.host === net.db.uid && room.meta?.status === 'lobby' && list.length === 2 && list.every(([, m]) => m.ready && (m.subjects || '').length === 2) && !room.game) {
-    Net.startGame(net.db, net.code, room).catch((err) => console.error(err));
+    Net.startGame(net.db, net.code, room, turnsPick() === G.TURN_SHORT).catch((err) => console.error(err));
   }
 }
 $('rm-subj').onclick = (e) => {
@@ -276,7 +286,7 @@ function startOnlineGame(room) {
   ME = order.indexOf(net.db.uid); OPP = 1 - ME;
   if (ME < 0) { leaveOnline(); return; }
   const m = order.map((uid) => room.members[uid]);
-  g = G.newGame({ seed: room.game.seed, names: m.map((x) => x.name), subjects: m.map((x) => x.subjects.split('')), first: room.game.first, decks: m.map(memberDeck) });
+  g = G.newGame({ seed: room.game.seed, names: m.map((x) => x.name), subjects: m.map((x) => x.subjects.split('')), first: room.game.first, decks: m.map(memberDeck), turns: room.game.seed % 2 ? G.TURN_SHORT : G.TURN_LIMIT });
   net.applied = 0; net.sending = false;
   net.unLog?.();
   net.unLog = Net.listenLog(net.db, net.code, onLog);
@@ -365,7 +375,7 @@ function whoHTML(p, name) {
   return `<span class="who"><span class="ems">${(p.subjects || []).map((s) => `<i style="background-image:url(assets/emblem/${EMBLEM[s]}.jpg)"></i>`).join('')}</span>${name}</span>`;
 }
 function lifebox(p, id, target) {
-  const pct = Math.max(0, Math.min(100, p.life / G.LIFE * 100));
+  const pct = Math.max(0, Math.min(100, p.life / (g.lifeMax || G.LIFE) * 100));
   return `<div class="lifebox ${target ? 'target' : ''}" id="${id}"><span class="lb">ライフ</span><div class="bar"><i style="--p:${pct}%"></i></div><span class="num">${p.life}</span>
     ${p.barrier ? `<span class="shield">🛡${p.barrier >= 1 ? '0に' : '半分'}</span>` : ''}</div>`;
 }
@@ -403,7 +413,7 @@ function renderTable() {
     <span class="cnt">手札 ${op.hand.length}　山札 ${op.deck.length}</span>`;
   $('opp-field').innerHTML = fieldHTML(OPP);
   $('band').innerHTML = `<button class="quit" id="btn-quit" title="やめる">✕</button>${soundBtn()}<span class="turn ${myTurn ? 'me' : ''}">${g.phase === 'over' ? 'しゅうりょう' : myTurn ? 'あなたの番' : `${esc(op.name)}の番`}</span>
-    <div class="medal"><b>${g.turn}</b><small>/ ${G.TURN_LIMIT}</small></div>
+    <div class="medal"><b>${g.turn}</b><small>/ ${g.turnLimit}</small></div>
     <span class="log">${esc(g.log[g.log.length - 1] || '')}</span>
     <button class="btn ${myTurn && !ui.mode && !anythingToDo() ? 'gold glow' : 'ghost'}" id="btn-end" ${myTurn && !g.duel && !ui.mode ? '' : 'disabled'}>ターン終わり</button>`;
   $('my-field').innerHTML = fieldHTML(ME);
@@ -709,7 +719,7 @@ function showResult() {
   if (!draw && !g.packGiven) { g.packGiven = true; CU.earnPack({ win, correct: st.correct }); }
   const nPack = CU.pendingCount();
   const op = esc(oppName());
-  const why = g.endReason === 'turns' ? `${G.TURN_LIMIT}ターンで決着。ライフ ${g.players[ME].life} 対 ${g.players[OPP].life}`
+  const why = g.endReason === 'turns' ? `${g.turnLimit}ターンで決着。ライフ ${g.players[ME].life} 対 ${g.players[OPP].life}`
     : g.endReason === 'left' ? `${op}がぬけたので、あなたの勝ち`
       : (win ? `${op}のライフを0にした！` : 'ライフが0になった');
   const again = mode === 'cpu' ? '<button class="btn ghost" id="r-again">もう1回</button>' : '<button class="btn ghost" id="r-again">もう1回</button>';
