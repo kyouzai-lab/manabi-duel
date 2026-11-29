@@ -1,0 +1,5 @@
+docs/
+wireframes/
+database.rules.json
+node_modules/
+__pycache__/

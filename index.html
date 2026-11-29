@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d1430">
+<title>マナビデュエル</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <!-- タイトル -->
+  <section id="s-title" class="screen">
+    <span id="title-sound"></span>
+    <div class="title-wrap">
+      <p class="title-sub">カード × クイズ たいせん</p>
+      <h1 class="title-logo">マナビ<span>デュエル</span></h1>
+      <div class="title-cards" id="title-cards"></div>
+      <label class="name-row">ニックネーム <input id="in-name" maxlength="8" autocomplete="off" placeholder="8文字まで"></label>
+      <div class="title-btns">
+        <button class="btn gold big" id="btn-cpu">CPUと たいせん</button>
+        <button class="btn gold" id="btn-online">ともだちと たいせん</button>
+      </div>
+      <div class="title-btns sub">
+        <button class="btn ghost" id="btn-deck">デッキをくむ</button>
+        <button class="btn ghost" id="btn-zukan">ずかん<span class="badge" id="title-pack" hidden></span></button>
+        <button class="btn ghost" id="btn-howto">あそびかた</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 教科えらび -->
+  <section id="s-subject" class="screen" hidden>
+    <h2 class="scr-h">教科を2つえらぼう</h2>
+    <div class="subj-grid" id="subj-grid"></div>
+    <p class="deck-note" id="subj-deck"></p>
+    <div class="row-btns"><button class="btn ghost" id="btn-subj-back">もどる</button><button class="btn gold big" id="btn-subj-go" disabled>たいせん開始</button></div>
+  </section>
+
+  <!-- ともだちと対戦：部屋をつくる・入る -->
+  <section id="s-online" class="screen" hidden>
+    <h2 class="scr-h">ともだちと たいせん</h2>
+    <p class="scr-p"><b id="on-name"></b> で入るよ。ひとりが部屋をつくって、もうひとりは その番号で入ろう。</p>
+    <p class="test-note" id="on-test" hidden>テストモード：このパソコンの別のタブどうしで対戦</p>
+    <div class="on-grid">
+      <div class="on-box"><h3>部屋をつくる</h3><p>4けたの番号が出るので、相手に伝えよう</p><button class="btn gold big" id="on-create">部屋をつくる</button></div>
+      <form class="on-box" id="on-join-form" autocomplete="off"><h3>部屋に入る</h3><p>相手に教えてもらった番号を入れよう</p>
+        <input id="on-code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1234"><button class="btn gold big" type="submit">入る</button></form>
+    </div>
+    <p class="on-msg" id="on-msg"></p>
+    <div class="row-btns"><button class="btn ghost" id="on-back">もどる</button></div>
+  </section>
+
+  <!-- 待合室 -->
+  <section id="s-room" class="screen" hidden>
+    <div class="rm-head"><span>部屋の番号</span><b id="rm-code">----</b></div>
+    <div class="rm-members" id="rm-members"></div>
+    <div class="subj-grid small" id="rm-subj"></div>
+    <p class="deck-note" id="rm-deck"></p>
+    <div class="row-btns"><button class="btn ghost" id="rm-leave">部屋から出る</button><button class="btn gold big" id="rm-ready" disabled>じゅんびOK</button></div>
+    <p class="rm-note" id="rm-note"></p>
+  </section>
+
+  <!-- 対戦（机） -->
+  <section id="s-game" class="screen" hidden>
+    <div class="pbar top" id="opp-bar"></div>
+    <div class="field" id="opp-field"></div>
+    <div class="band" id="band"></div>
+    <div class="field" id="my-field"></div>
+    <div class="pbar bottom" id="my-bar"></div>
+    <div class="hand" id="hand"></div>
+    <div class="hint" id="hint" hidden></div>
+    <div class="sheet" id="sheet" hidden></div>
+    <div class="pops" id="pops"></div>
+  </section>
+
+  <!-- 対決（問題） -->
+  <section id="s-duel" class="duel" hidden></section>
+
+  <!-- 勝敗 -->
+  <section id="s-result" class="screen" hidden></section>
+
+  <!-- ふりかえり -->
+  <section id="s-review" class="screen" hidden></section>
+
+  <!-- カード集め：パック・デッキ・ずかん（js/collect-ui.js） -->
+  <section id="s-pack" class="screen" hidden></section>
+  <section id="s-deck" class="screen" hidden></section>
+  <section id="s-zukan" class="screen" hidden></section>
+
+  <!-- あそびかた -->
+  <div class="modal" id="howto" hidden>
+    <div class="modal-box">
+      <h2>あそびかた</h2>
+      <ol class="howto">
+        <li><b>カードを出す</b>　毎ターン マナが1ふえる。マナの分だけ手札からクリーチャーや呪文を出せる。</li>
+        <li><b>攻撃すると問題</b>　クリーチャーで攻撃すると、その教科の問題が3つ出る。相手がまちがえそうな問題を1つえらんでぶつけよう。答えはあなたにだけ見える。</li>
+        <li><b>正解で半分</b>　答える側が12秒以内に正解すると、その攻撃は攻撃力が半分になる。答えはひらがなか数字で。</li>
+        <li><b>攻撃力と守備力</b>　攻撃されたクリーチャーは守備力で受ける。攻撃力が大きければたおして、こえた分だけ相手のライフも減る。守備力が大きければはね返されて、差の分だけ自分のライフが減る。</li>
+        <li><b>カードを集める</b>　試合のあとパックがもらえる。勝つと＋1枚、5問以上正解でも＋1枚。集めたカードは「デッキをくむ」で30枚のデッキに入れられる。</li>
+        <li><b>ライフ0で勝ち</b>　ライフは4000。相手の場にクリーチャーがいなければライフを直接ねらえる。20ターンで終わらなければ、ライフが多いほうの勝ち。</li>
+      </ol>
+      <p class="howto-note">呪文は1枚ずつ問題の使い方がちがう。カードをタップすると説明が読めるよ。</p>
+      <div class="row-btns"><button class="btn gold" id="btn-howto-close">わかった</button></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
