@@ -6,12 +6,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d1430">
 <title>マナビデュエル</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <div id="stage">
+  <div class="sky" id="sky"></div>
   <!-- タイトル -->
   <section id="s-title" class="screen">
+    <div class="t-circle" id="t-circle"></div><div class="gframe"><i></i><i></i><i></i><i></i></div>
     <span id="title-sound"></span>
     <div class="title-wrap">
       <p class="title-sub">カード × クイズ たいせん</p>
@@ -31,7 +35,7 @@
   </section>
 
   <!-- 教科えらび -->
-  <section id="s-subject" class="screen" hidden>
+  <section id="s-subject" class="screen" hidden><div class="gframe"><i></i><i></i><i></i><i></i></div>
     <h2 class="scr-h">教科を2つえらぼう</h2>
     <div class="subj-grid" id="subj-grid"></div>
     <p class="deck-note" id="subj-deck"></p>
@@ -39,7 +43,7 @@
   </section>
 
   <!-- ともだちと対戦：部屋をつくる・入る -->
-  <section id="s-online" class="screen" hidden>
+  <section id="s-online" class="screen" hidden><div class="gframe"><i></i><i></i><i></i><i></i></div>
     <h2 class="scr-h">ともだちと たいせん</h2>
     <p class="scr-p"><b id="on-name"></b> で入るよ。ひとりが部屋をつくって、もうひとりは その番号で入ろう。</p>
     <p class="test-note" id="on-test" hidden>テストモード：このパソコンの別のタブどうしで対戦</p>
@@ -53,7 +57,7 @@
   </section>
 
   <!-- 待合室 -->
-  <section id="s-room" class="screen" hidden>
+  <section id="s-room" class="screen" hidden><div class="gframe"><i></i><i></i><i></i><i></i></div>
     <div class="rm-head"><span>部屋の番号</span><b id="rm-code">----</b></div>
     <div class="rm-members" id="rm-members"></div>
     <div class="subj-grid small" id="rm-subj"></div>
@@ -106,6 +110,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

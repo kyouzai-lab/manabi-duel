@@ -1,6 +1,6 @@
 // 画面。練習モード（CPU）とオンライン（ともだち）で同じ机・対決の画面を使う。
 // ちがうのは「行動の届け方」だけ：練習はその場で反映、オンラインは記録（log）に書いて2台で同じ順に反映する。
-import { CARD, SUBJECTS, cardText, cardShort, orbHTML } from './cards.js';
+import { CARD, SUBJECTS, cardText, cardShort, orbHTML, EMBLEM } from './cards.js';
 import * as G from './game.js';
 import { cpuNext, cpuPick, cpuAnswer } from './cpu.js';
 import { hasKanji } from './judge.js';
@@ -36,6 +36,25 @@ function fit() {
 addEventListener('resize', fit);
 addEventListener('orientationchange', () => setTimeout(fit, 300));
 fit();
+
+// ---------- 宇宙の背景とタイトルの魔法陣（見た目だけなので Math.random でよい） ----------
+(function buildSky() {
+  const stars = Array.from({ length: 90 }, () => {
+    const z = (1 + Math.random() * 2.4).toFixed(1);
+    return `<i class="star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;width:${z}px;height:${z}px;animation-delay:${(Math.random() * -3.2).toFixed(2)}s"></i>`;
+  }).join('');
+  const line = (pts) => `<polyline points="${pts.map((q) => q.join(',')).join(' ')}"/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join('')}`;
+  $('sky').innerHTML = stars + `<svg viewBox="0 0 1024 768" preserveAspectRatio="none">${line([[70, 300], [130, 262], [176, 318], [240, 292], [226, 372]])}${line([[800, 120], [858, 86], [922, 132], [890, 196], [960, 220]])}${line([[760, 650], [820, 612], [880, 660]])}</svg>`;
+  const g = '#d9b660', P = Math.PI / 180, s = ['<svg viewBox="-300 -300 600 600">'];
+  for (const [r, w, o] of [[290, 1.5, .8], [270, .8, .5], [205, 1.2, .7], [190, .6, .4], [120, 1, .5]]) s.push(`<circle r="${r}" fill="none" stroke="${g}" stroke-width="${w}" opacity="${o}"/>`);
+  for (let i = 0; i < 72; i++) { const a = i * 5 * P, r2 = i % 6 ? 282 : 292; s.push(`<line x1="${(270 * Math.cos(a)).toFixed(1)}" y1="${(270 * Math.sin(a)).toFixed(1)}" x2="${(r2 * Math.cos(a)).toFixed(1)}" y2="${(r2 * Math.sin(a)).toFixed(1)}" stroke="${g}" opacity=".6"/>`); }
+  const pt = (i) => [205 * Math.cos((i * 72 - 90) * P), 205 * Math.sin((i * 72 - 90) * P)];
+  s.push(`<polyline fill="none" stroke="${g}" opacity=".45" points="${[0, 2, 4, 1, 3, 0].map((k) => pt(k).map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`);
+  for (let i = 0; i < 24; i++) { const a = i * 15 * P; s.push(`<circle cx="${(238 * Math.cos(a)).toFixed(1)}" cy="${(238 * Math.sin(a)).toFixed(1)}" r="${i % 2 ? 2.5 : 4}" fill="${g}" opacity=".7"/>`); }
+  s.push('</svg>');
+  const em = [['ko', 205], ['sa', -25], ['sh', 155], ['ri', 25]].map(([e, d]) => [e, 50 + 48.3 * Math.cos(d * P), 50 + 48.3 * Math.sin(d * P)]).map(([e, x, y], i) => `<i class="em" style="left:${x}%;top:${y}%;animation-delay:${i * -1.2}s;background-image:url(assets/emblem/${e}.jpg)"></i>`).join('');
+  $('t-circle').innerHTML = s.join('') + em;
+})();
 
 const SCREENS = ['s-title', 's-subject', 's-online', 's-room', 's-game', 's-result', 's-review', 's-pack', 's-deck', 's-zukan'];
 function show(id) {
@@ -332,6 +351,10 @@ function doAction(p, a) {
 function mana(p) {
   return `<div class="mana">${Array.from({ length: Math.max(p.manaMax, p.mana, 1) }, (_, i) => `<b class="${i < p.mana ? 'on' : ''}"></b>`).join('')}<span class="mn">${p.mana}/${p.manaMax}</span></div>`;
 }
+// 名前と、その人の2教科の紋章
+function whoHTML(p, name) {
+  return `<span class="who"><span class="ems">${(p.subjects || []).map((s) => `<i style="background-image:url(assets/emblem/${EMBLEM[s]}.jpg)"></i>`).join('')}</span>${name}</span>`;
+}
 function lifebox(p, id, target) {
   const pct = Math.max(0, Math.min(100, p.life / G.LIFE * 100));
   return `<div class="lifebox ${target ? 'target' : ''}" id="${id}"><span class="lb">ライフ</span><div class="bar"><i style="--p:${pct}%"></i></div><span class="num">${p.life}</span>
@@ -367,14 +390,15 @@ function renderTable() {
   const me = g.players[ME], op = g.players[OPP];
   const targets = targetSet();
   const myTurn = g.active === ME && g.phase === 'main';
-  $('opp-bar').innerHTML = `<span class="who">${esc(op.name)}</span>${lifebox(op, 'opp-life', targets.has('life'))}${mana(op)}
+  $('opp-bar').innerHTML = `${whoHTML(op, esc(op.name))}${lifebox(op, 'opp-life', targets.has('life'))}${mana(op)}
     <span class="cnt">手札 ${op.hand.length}　山札 ${op.deck.length}</span>`;
   $('opp-field').innerHTML = fieldHTML(OPP);
-  $('band').innerHTML = `<button class="quit" id="btn-quit" title="やめる">✕</button>${soundBtn()}<span class="turn">ターン ${g.turn}<small>/ ${G.TURN_LIMIT}</small>　${g.phase === 'over' ? 'しゅうりょう' : myTurn ? 'あなたの番' : `${esc(op.name)}の番`}</span>
+  $('band').innerHTML = `<button class="quit" id="btn-quit" title="やめる">✕</button>${soundBtn()}<span class="turn ${myTurn ? 'me' : ''}">${g.phase === 'over' ? 'しゅうりょう' : myTurn ? 'あなたの番' : `${esc(op.name)}の番`}</span>
+    <div class="medal"><b>${g.turn}</b><small>/ ${G.TURN_LIMIT}</small></div>
     <span class="log">${esc(g.log[g.log.length - 1] || '')}</span>
     <button class="btn ${myTurn && !ui.mode && !anythingToDo() ? 'gold glow' : 'ghost'}" id="btn-end" ${myTurn && !g.duel && !ui.mode ? '' : 'disabled'}>ターン終わり</button>`;
   $('my-field').innerHTML = fieldHTML(ME);
-  $('my-bar').innerHTML = `${me.aim ? `<span class="aimtag">次の攻撃は${me.aim}問から</span>` : ''}${lifebox(me, 'my-life', false)}${mana(me)}<span class="cnt">山札 ${me.deck.length}</span>`;
+  $('my-bar').innerHTML = `${whoHTML(me, esc(me.name))}${me.aim ? `<span class="aimtag">次の攻撃は${me.aim}問から</span>` : ''}${lifebox(me, 'my-life', false)}${mana(me)}<span class="cnt">山札 ${me.deck.length}</span>`;
   const n = me.hand.length;
   const w = Math.min(124, Math.floor((1000 - (n - 1) * 8) / Math.max(n, 1))); // 手札が多いときは小さくして重ねない
   $('hand').innerHTML = me.hand.map((h, i) => {
@@ -680,7 +704,7 @@ function showResult() {
     : g.endReason === 'left' ? `${op}がぬけたので、あなたの勝ち`
       : (win ? `${op}のライフを0にした！` : 'ライフが0になった');
   const again = mode === 'cpu' ? '<button class="btn ghost" id="r-again">もう1回</button>' : '<button class="btn ghost" id="r-again">もう1回</button>';
-  $('s-result').innerHTML = `<div class="result-wrap">
+  $('s-result').innerHTML = `${win ? '<div class="r-rays"><i></i></div>' : ''}<div class="result-wrap">
     <div class="rbig ${win ? 'win' : 'lose'}">${draw ? 'ひきわけ' : win ? 'かち！' : 'まけ…'}</div>
     <div class="why">${why}</div>
     <div class="stats"><div><b>${st.answered}</b><span>答えた問題</span></div><div><b>${st.correct}</b><span>正解</span></div><div><b>${st.blocked}</b><span>半分にした攻撃</span></div></div>

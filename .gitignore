@@ -1,5 +1,6 @@
 docs/
 wireframes/
+.claude/
 database.rules.json
 node_modules/
 __pycache__/
