@@ -428,3 +428,59 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 /* カードの裏：教科の紋章（2026-11-29 ゆぐ「裏も教科ごとのイラストがいい」） */
 .pk-bk { display: grid; place-items: center; }
 .pk-bk.em { background-size: cover; background-position: center; width: 62%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px #0006, 0 0 26px var(--c); }
+
+/* パック3（2026-11-29 ゆぐの参考画像「こんな感じの開く演出」）
+   宇宙の背景・ななめの光る袋・口から虹色の光・カードが扇に出る */
+#s-pack { overflow: hidden; }
+.pk-sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background: radial-gradient(ellipse 55% 45% at 28% 40%, #7b3fe470, transparent 70%), radial-gradient(ellipse 50% 45% at 74% 32%, #ff6fb150, transparent 70%),
+    radial-gradient(ellipse 55% 50% at 62% 78%, #2fd3ff45, transparent 70%), radial-gradient(ellipse 40% 35% at 16% 82%, #ffb34740, transparent 70%), #090d2a; }
+.pk-sky::before { content: ""; position: absolute; inset: -35%; mix-blend-mode: screen; filter: blur(46px); opacity: .75;
+  background: conic-gradient(from 0deg, #ff5e8a55, #ffd34d44, #5effb044, #4ab8ff55, #b36bff55, #ff5e8a55); animation: pkswirl 26s linear infinite; }
+.pk-sky::after { content: ""; position: absolute; inset: -20%; mix-blend-mode: screen; opacity: .35;
+  background: repeating-radial-gradient(circle at 50% 46%, transparent 0 46px, #ffffff22 48px, transparent 52px 96px); animation: pkswirl 60s linear infinite reverse; }
+@keyframes pkswirl { to { transform: rotate(360deg); } }
+.pk-star { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff, 0 0 12px #a0e8ff; animation: pktw 2.6s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes pktw { 50% { opacity: .2; transform: scale(.5); } }
+.pk-cons { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff; stroke: #ffffffaa; stroke-width: 1.4; opacity: .55; }
+.pk-cons polyline { fill: none; }
+.pk-sym { position: absolute; width: var(--z); height: var(--z); border-radius: 50%; background-size: cover; background-position: center;
+  box-shadow: 0 0 0 3px #0007, 0 0 26px #ffffff70; animation: pkbob 4.4s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes pkbob { 50% { transform: translateY(-14px) rotate(8deg); } }
+
+#s-pack .pk-stage { z-index: 3; padding-top: 150px; gap: 26px; }
+.pk-final { z-index: 2; }
+.pk-fx { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+/* ななめの光る袋 */
+#s-pack .pk-pack { width: 260px; height: 370px; border: none; border-radius: 6px; overflow: visible; display: block; padding: 0;
+  background: radial-gradient(ellipse 80% 55% at 50% 42%, var(--c), transparent 75%), linear-gradient(160deg, var(--cl) 0%, var(--c) 18%, #1a2160 55%, #0e1440 78%, var(--c) 100%);
+  box-shadow: 0 34px 60px #000a, 0 0 70px var(--c), inset 0 0 0 2px #ffffff40; }
+.pk-foil { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 22%, #ffffff40 34%, #ffe9a050 41%, #a0e8ff40 48%, transparent 60%) 0 0 / 260% 100%; animation: kira 3.2s linear infinite; }
+.pk-frame { position: absolute; inset: 46px 18px 42px; border: 2px solid #ffffff60; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: radial-gradient(circle at 50% 36%, #ffffff38, transparent 62%); box-shadow: inset 0 0 24px #0005; }
+#s-pack .pk-ttl { font-size: 27px; -webkit-text-stroke: 1px #3a2a00; text-shadow: 0 3px 0 #0008, 0 0 14px #ffd34d88; }
+#s-pack .pk-top, .pk-bottom { position: absolute; left: 0; right: 0; height: 34px; border: none;
+  background: repeating-linear-gradient(90deg, #ffffff55 0 2px, transparent 2px 7px), linear-gradient(180deg, #fffc, var(--cl) 45%, var(--c)); }
+#s-pack .pk-top { top: 0; border-radius: 6px 6px 0 0; }
+.pk-bottom { bottom: 0; border-radius: 0 0 6px 6px; transform: scaleY(-1);
+  clip-path: polygon(0 0, 100% 0, 100% 80%, 92% 100%, 84% 82%, 76% 100%, 68% 84%, 60% 100%, 52% 82%, 44% 100%, 36% 84%, 28% 100%, 20% 82%, 12% 100%, 4% 84%, 0 100%); }
+#s-pack .pk-pack.tear .pk-top { transform: translate(60px, -190px) rotate(32deg); opacity: 0; }
+#s-pack .pk-pack.tear { box-shadow: 0 34px 60px #000a, 0 -40px 90px #fff8, 0 0 80px var(--c); }
+#s-pack .pk-mouth { top: -8px; height: 30px; }
+#s-pack .pk-pack.away { transform: translateY(380px) rotate(6deg) scale(.92); }
+/* 口からあふれる虹色の光 */
+.pk-rays { position: absolute; z-index: 1; width: 1200px; height: 1200px; margin: -600px 0 0 -600px; pointer-events: none;
+  opacity: 0; transform: scale(.2); transition: opacity .45s, transform .8s cubic-bezier(.2,.9,.3,1); mix-blend-mode: screen; }
+.pk-rays > i { position: absolute; inset: 0; border-radius: 50%; animation: pkswirl 14s linear infinite;
+  background: repeating-conic-gradient(from 0deg, #ffffffcc 0deg 2.5deg, transparent 2.5deg 10deg), conic-gradient(#ff7ab0, #ffd34d, #7dffb2, #6ec8ff, #c58cff, #ff7ab0);
+  -webkit-mask: radial-gradient(circle, #000 0%, #000a 18%, transparent 58%); mask: radial-gradient(circle, #000 0%, #000a 18%, transparent 58%); }
+.pk-rays::after { content: ""; position: absolute; inset: 35%; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fffbe6aa 30%, transparent 70%); }
+.pk-rays.on { opacity: 1; transform: scale(1); }
+.pk-rays.off { opacity: 0; transition: opacity .6s; }
+/* きらきら */
+.pk-sp { position: absolute; width: var(--z); height: var(--z); margin: calc(var(--z) / -2) 0 0 calc(var(--z) / -2); background: var(--c);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); filter: drop-shadow(0 0 6px var(--c));
+  animation: pksp var(--t) cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes pksp { from { transform: translate(0, 0) scale(.2) rotate(0); opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(1) rotate(160deg); opacity: 0; } }
+.pk-final .pk-note, .pk-final .pk-guide { text-shadow: 0 2px 6px #000; }

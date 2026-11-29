@@ -44,21 +44,57 @@ function packPickSubject() {
   };
   $('pk-later').onclick = () => packBack();
 }
+// パックの背景：宇宙の夜空・星座・うかぶ教科の紋章（見た目だけなので Math.random でよい）
+function packSky() {
+  const stars = Array.from({ length: 70 }, () => `<i class="pk-star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 100).toFixed(1)}%;--s:${(1 + Math.random() * 2.6).toFixed(1)}px;--d:${(Math.random() * 3).toFixed(2)}s"></i>`).join('');
+  const line = (pts) => `<polyline points="${pts.map((q) => q.join(',')).join(' ')}"/>${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}`;
+  const cons = `<svg class="pk-cons" viewBox="0 0 1024 768" preserveAspectRatio="none">${line([[120, 330], [185, 290], [230, 345], [300, 318], [282, 405]])}${line([[700, 170], [762, 132], [826, 182], [790, 246], [870, 268]])}${line([[640, 640], [700, 600], [760, 650]])}</svg>`;
+  const syms = [['ko', 96, 132, 74], ['sa', 860, 96, 66], ['sh', 70, 590, 84], ['ri', 880, 560, 78], ['sa', 230, 680, 48], ['ko', 770, 690, 44]]
+    .map(([e, x, y, z], i) => `<span class="pk-sym" style="left:${x}px;top:${y}px;--z:${z}px;--d:${i * -0.7}s;background-image:url(assets/emblem/${e}.jpg)"></span>`).join('');
+  return `<div class="pk-sky" id="pk-sky">${stars}${cons}${syms}</div>`;
+}
+// パックの位置（#s-pack の中、1024px 基準）と、やぶれた口の位置
+const PK_TILT = -8;
+function packGeom() {
+  const scale = $('stage').getBoundingClientRect().width / 1024 || 1;
+  const sp = $('s-pack').getBoundingClientRect();
+  const pr = $('pk-pack').getBoundingClientRect();
+  const cx = (pr.left + pr.width / 2 - sp.left) / scale, cy = (pr.top + pr.height / 2 - sp.top) / scale;
+  const t = PK_TILT * Math.PI / 180, half = 185;
+  return { scale, sp, cx, cy, mx: cx + half * Math.sin(t), my: cy - half * Math.cos(t) };
+}
+// 口からきらきらが飛び出す
+function packSparkle(gm, n = 34) {
+  const fx = $('pk-fx'); if (!fx) return;
+  fx.insertAdjacentHTML('beforeend', Array.from({ length: n }, () => {
+    const a = (-90 + PK_TILT) * Math.PI / 180 + (Math.random() - 0.5) * 2.6, d = 140 + Math.random() * 320;
+    const c = ['#fff', '#ffe9a0', '#ffd34d', '#a0e8ff', '#ffb3d9'][Math.floor(Math.random() * 5)];
+    return `<i class="pk-sp" style="left:${gm.mx}px;top:${gm.my}px;--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d).toFixed(0)}px;--z:${(8 + Math.random() * 16).toFixed(0)}px;--c:${c};--t:${(0.8 + Math.random() * 0.7).toFixed(2)}s"></i>`;
+  }).join(''));
+}
 function packShow(s) {
   const sub = SUBJECTS[s];
-  $('s-pack').innerHTML = `<div class="pk-stage" id="pk-stage">
+  $('s-pack').innerHTML = `${packSky()}<div class="pk-rays" id="pk-rays"><i></i></div>
+    <div class="pk-stage" id="pk-stage"><div class="pk-tilt" style="transform:rotate(${PK_TILT}deg)">
     <button class="pk-pack" id="pk-pack" style="--c:${sub.color};--cl:${sub.light}">
-      <span class="pk-top"></span><span class="pk-mouth"></span>
-      ${orbHTML(s, 'pk-orb')}<span class="pk-ttl">マナビデュエル</span><span class="pk-sub">${sub.name}のパック</span><span class="pk-n">${col.pending[0]}枚入り</span></button>
-    <p class="pk-tap" id="pk-tap">タップして開ける</p></div><div class="pk-flash" id="pk-flash" style="--c:${sub.light}"></div>`;
+      <span class="pk-foil"></span>
+      <span class="pk-frame">${orbHTML(s, 'pk-orb')}<span class="pk-ttl">マナビデュエル</span><span class="pk-sub">${sub.name}のパック</span><span class="pk-n">${col.pending[0]}枚入り</span></span>
+      <span class="pk-top"></span><span class="pk-bottom"></span><span class="pk-mouth"></span></button></div>
+    <p class="pk-tap" id="pk-tap">タップして開ける</p></div><div class="pk-fx" id="pk-fx"></div><div class="pk-flash" id="pk-flash" style="--c:${sub.light}"></div>`;
   const pack = $('pk-pack');
   pack.onclick = () => {
     if (pack.classList.contains('shake')) return;
-    // ぶるぶる → 上がやぶれて光がもれる → 中からカードがせり出す → パックが下がって、カードが並ぶ
+    // ぶるぶる → 上がやぶれて虹色の光とキラキラがあふれる → カードが扇のように出てくる → 並ぶ
     pack.classList.add('shake'); $('pk-tap').textContent = '';
     [0, 180, 360, 540].forEach((t) => setTimeout(sfx.flip, t));
-    setTimeout(() => { pack.classList.add('tear'); $('pk-flash').classList.add('on'); sfx.tear(); }, 800);
-    setTimeout(() => packOpen(s), 1100);
+    setTimeout(() => {
+      const gm = packGeom();
+      pack.classList.add('tear'); $('pk-flash').classList.add('on'); sfx.tear();
+      const rays = $('pk-rays'); rays.style.left = `${gm.mx}px`; rays.style.top = `${gm.my}px`; rays.classList.add('on');
+      packSparkle(gm);
+      setTimeout(sfx.burst, 120);
+    }, 800);
+    setTimeout(() => packOpen(s), 1050);
   };
 }
 function packOpen(s) {
@@ -66,7 +102,7 @@ function packOpen(s) {
   const got = Col.openPack(col, s, n);
   saveCol();
   const w = n >= 5 ? 160 : 176, h = w * 1.4;
-  // 並んだあとの画面を、パックのうしろに作っておく（カードはパックの中にかくれた所から動かす）
+  // 並んだあとの画面を先に作り（パックのうしろ）、カードはパックの中から動かす
   const fin = document.createElement('div');
   fin.className = 'pk-final'; fin.id = 'pk-final';
   fin.innerHTML = `<h2 class="scr-h pk-fade" style="margin-top:56px">${SUBJECTS[s].name}のパック</h2>
@@ -78,44 +114,42 @@ function packOpen(s) {
         <div class="pk-rar ${Col.rarity(x.id)}">${Col.RARITY_NAME[Col.rarity(x.id)]}</div></div></div>`).join('')}</div>
     <p class="pk-note" id="pk-note"></p>
     <div class="row-btns pk-fade" style="margin-top:22px" id="pk-btns"><button class="btn gold big" id="pk-all">ぜんぶめくる</button></div>`;
-  $('s-pack').prepend(fin);
+  $('pk-stage').before(fin);
   const pack = $('pk-pack');
   const cards = [...fin.querySelectorAll('.pk-card')];
-  // 画面は縮んでいることがあるので、ずれは 1024px 基準になおして計算
-  const scale = $('stage').getBoundingClientRect().width / 1024 || 1;
-  const pr = pack.getBoundingClientRect();
-  const pcx = (pr.left + pr.width / 2) / scale, pcy = (pr.top + pr.height / 2) / scale, ptop = pr.top / scale;
+  const gm = packGeom();
   const mid = (n - 1) / 2;
-  const off = cards.map((el) => {
+  const at = cards.map((el) => {
     const r = el.getBoundingClientRect();
-    return { dx: pcx - (r.left + r.width / 2) / scale, cy: (r.top + r.height / 2) / scale };
+    return { x: (r.left + r.width / 2 - gm.sp.left) / gm.scale, y: (r.top + r.height / 2 - gm.sp.top) / gm.scale };
   });
+  const tf = (x, y, a, t) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg) translateY(${t.toFixed(1)}px)`;
   // 1) パックの中（前の面のうしろ）に重ねておく
-  cards.forEach((el, i) => { el.style.transition = 'none'; el.style.transform = `translate(${off[i].dx}px, ${pcy + 60 - off[i].cy}px)`; });
+  cards.forEach((el, i) => { el.style.transition = 'none'; el.style.transform = tf(gm.cx - at[i].x, gm.cy - at[i].y, PK_TILT, 30); });
   void fin.offsetWidth;
-  // 2) やぶれた口から1枚ずつせり出す
+  // 2) やぶれた口から、扇のように広がって出てくる
   cards.forEach((el, i) => setTimeout(() => {
-    el.style.transition = 'transform .5s cubic-bezier(.2,.8,.3,1.15)';
-    const y = ptop - h * 0.3 - (cards.length - 1 - i) * 6;
-    el.style.transform = `translate(${off[i].dx + (i - mid) * 30}px, ${y - off[i].cy}px) rotate(${(i - mid) * 7}deg)`;
+    el.style.transition = 'transform .55s cubic-bezier(.2,.85,.3,1.15)';
+    el.style.transform = tf(gm.mx - at[i].x, gm.my - at[i].y, PK_TILT + (i - mid) * 12, -h * 0.44 - (n - 1 - Math.abs(i - mid)) * 4);
     sfx.flip();
-  }, 120 + i * 160));
-  const risen = 120 + n * 160 + 550;
-  // 3) パックが下に消えて、カードが広がって並ぶ
+  }, 80 + i * 150));
+  const risen = 80 + n * 150 + 800;
+  setTimeout(() => packSparkle(gm, 18), risen - 500);
+  // 3) パックと光が消えて、カードが並ぶ
   setTimeout(() => {
-    pack.classList.add('away'); sfx.burst();
+    pack.classList.add('away'); $('pk-rays')?.classList.add('off');
     cards.forEach((el, i) => setTimeout(() => {
-      el.style.transition = 'transform .6s cubic-bezier(.2,.9,.3,1.1)';
-      el.style.transform = '';
+      el.style.transition = 'transform .65s cubic-bezier(.2,.9,.3,1.08)';
+      el.style.transform = tf(0, 0, 0, 0);
     }, i * 70));
   }, risen);
   // 4) 文字とボタンを出して、めくれるようにする
   setTimeout(() => {
-    $('pk-stage')?.remove(); $('pk-flash')?.remove();
+    $('pk-stage')?.remove(); $('pk-flash')?.remove(); $('pk-rays')?.remove();
     fin.classList.add('show');
-    cards.forEach((el) => { el.style.transition = ''; });
+    cards.forEach((el) => { el.style.transition = ''; el.style.transform = ''; });
     ready();
-  }, risen + 650 + n * 70);
+  }, risen + 700 + n * 70);
 
   function ready() {
     const flip = (el) => {
