@@ -425,3 +425,6 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 .pk-pack.away { transition: transform .55s cubic-bezier(.5,0,.8,.4), opacity .55s; transform: translateY(330px) scale(.9); opacity: 0; }
 .pk-flash { z-index: 4; }
 .pk-flash.on { animation: pkflash .7s ease-out forwards; }
+/* カードの裏：教科の紋章（2026-11-29 ゆぐ「裏も教科ごとのイラストがいい」） */
+.pk-bk { display: grid; place-items: center; }
+.pk-bk.em { background-size: cover; background-position: center; width: 62%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 3px #0006, 0 0 26px var(--c); }

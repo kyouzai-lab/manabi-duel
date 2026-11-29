@@ -72,7 +72,7 @@ function packOpen(s) {
   fin.innerHTML = `<h2 class="scr-h pk-fade" style="margin-top:56px">${SUBJECTS[s].name}のパック</h2>
     <p class="scr-p pk-guide pk-fade" id="pk-guide">カードをタップして めくろう</p>
     <div class="pk-row">${got.map((x, i) => `<div class="pk-card" data-i="${i}" style="--w:${w}px">
-      <div class="pk-back" style="--c:${SUBJECTS[s].color}"><span>${s}</span></div>
+      <div class="pk-back" style="--c:${SUBJECTS[s].color}">${orbHTML(s, 'pk-bk')}</div>
       <div class="pk-front">${D.cardHTML(x.id, { w, mini: true })}
         <div class="pk-label ${x.isNew ? 'new' : x.kakera ? 'kk' : ''}">${x.isNew ? 'NEW!' : x.kakera ? 'かけら＋1' : '2枚目'}</div>
         <div class="pk-rar ${Col.rarity(x.id)}">${Col.RARITY_NAME[Col.rarity(x.id)]}</div></div></div>`).join('')}</div>
