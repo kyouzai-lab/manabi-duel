@@ -414,7 +414,7 @@ function renderTable() {
   $('opp-field').innerHTML = fieldHTML(OPP);
   $('band').innerHTML = `<button class="quit" id="btn-quit" title="やめる">✕</button>${soundBtn()}<span class="turn ${myTurn ? 'me' : ''}">${g.phase === 'over' ? 'しゅうりょう' : myTurn ? 'あなたの番' : `${esc(op.name)}の番`}</span>
     <div class="medal"><b>${g.turn}</b><small>/ ${g.turnLimit}</small></div>
-    <span class="log">${esc(g.log[g.log.length - 1] || '')}</span>
+    ${myTurn && !ui.mode && guideOn() ? `<span class="log guide">${guideText()}</span>` : `<span class="log">${esc(g.log[g.log.length - 1] || '')}</span>`}
     <button class="btn ${myTurn && !ui.mode && !anythingToDo() ? 'gold glow' : 'ghost'}" id="btn-end" ${myTurn && !g.duel && !ui.mode ? '' : 'disabled'}>ターン終わり</button>`;
   $('my-field').innerHTML = fieldHTML(ME);
   $('my-bar').innerHTML = `${whoHTML(me, esc(me.name))}${me.aim ? `<span class="aimtag">次の攻撃は${me.aim}問から</span>` : ''}${lifebox(me, 'my-life', false)}${mana(me)}<span class="cnt">山札 ${me.deck.length}</span>`;
@@ -430,6 +430,15 @@ function renderTable() {
     hint.hidden = false;
     hint.innerHTML = `${ui.mode.kind === 'attack' ? '攻撃するあいてをタップ' : 'ねらうクリーチャーをタップ'}<button id="btn-cancel">やめる</button>`;
   } else hint.hidden = true;
+}
+
+// 初めての案内：最初のCPU戦だけ、自分の番に つぎにすることを帯（ログの所）に出す
+const guideOn = () => mode === 'cpu' && g.phase !== 'over' && store.get('guide') !== 'done';
+function guideText() {
+  const p = g.players[ME];
+  if (p.hand.some((h) => G.canPlay(g, ME, h.uid).ok)) return '手札をタップして「出す」';
+  if (p.field.some((c) => G.canAttack(g, ME, c.uid))) return 'クリーチャーをタップして「攻撃する」';
+  return 'おわったら「ターン終わり」';
 }
 
 // 机のタップ
@@ -716,6 +725,7 @@ function showResult() {
   const win = g.winner === ME, draw = g.winner === -1;
   if (!draw) (win ? sfx.win : sfx.lose)();
   // パック：ひきわけ以外はもらえる（やめたときは、ここに来ない）
+  if (mode === 'cpu') store.set('guide', 'done'); // 案内は最初の1試合だけ
   if (!draw && !g.packGiven) { g.packGiven = true; CU.earnPack({ win, correct: st.correct }); }
   const nPack = CU.pendingCount();
   const op = esc(oppName());

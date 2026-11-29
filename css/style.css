@@ -649,3 +649,7 @@ html, body { font-family: var(--ui); }
 #s-room .subj-grid.small { margin-top: 18px; }
 /* まんなかの線の右の記録：ターンのメダルにかぶらないように、はばを決めて長い文は「…」 */
 .band .log { flex: 0 1 286px; max-width: 286px; margin-left: auto; margin-right: 8px; }
+
+/* 初めての案内（最初のCPU戦だけ・ログの所に出す） */
+.band .log.guide { color: #ffe08a; font-size: 15px; font-weight: 800; text-shadow: 0 0 12px #ffcf5a88; animation: guidePulse 1.6s ease-in-out infinite; }
+@keyframes guidePulse { 50% { opacity: .55; } }
