@@ -406,3 +406,22 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 .pk-card.ur-open::before { content: ""; position: absolute; inset: -40px; border-radius: 50%; z-index: -1; pointer-events: none;
   background: radial-gradient(circle, #ffe28acc, #ffb30055 45%, transparent 70%); animation: urglow 1.6s ease-out; }
 @keyframes urglow { from { transform: scale(.3); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1.4); opacity: .55; } }
+
+/* パック2（2026-11-29 ゆぐ「パックを破るところから、カードが中から出てくる」）
+   パック（前）の後ろにカードの列があり、やぶれた口からせり出して見える */
+.pk-final { position: absolute; inset: 0; z-index: 1; }
+#s-pack .pk-stage { z-index: 3; pointer-events: none; }
+#s-pack .pk-pack { pointer-events: auto; }
+.pk-fade { opacity: 0; transition: opacity .4s; }
+.pk-final.show .pk-fade { opacity: 1; }
+.pk-final:not(.show) .pk-card { pointer-events: none; }
+.pk-final:not(.show) .pk-back { animation: none; }
+/* やぶれた口から光がもれる */
+.pk-mouth { position: absolute; left: 8%; right: 8%; top: -6px; height: 26px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 50%, #fff, var(--cl) 45%, transparent 75%); filter: blur(2px); transition: opacity .3s; }
+.pk-pack.tear .pk-mouth { opacity: 1; animation: pkmouth 1s ease-in-out infinite alternate; }
+@keyframes pkmouth { to { transform: scaleX(1.15); filter: blur(5px); } }
+.pk-pack.tear { animation: none; }
+.pk-pack.away { transition: transform .55s cubic-bezier(.5,0,.8,.4), opacity .55s; transform: translateY(330px) scale(.9); opacity: 0; }
+.pk-flash { z-index: 4; }
+.pk-flash.on { animation: pkflash .7s ease-out forwards; }

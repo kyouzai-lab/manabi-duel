@@ -46,52 +46,92 @@ function packPickSubject() {
 }
 function packShow(s) {
   const sub = SUBJECTS[s];
-  $('s-pack').innerHTML = `<div class="pk-stage">
+  $('s-pack').innerHTML = `<div class="pk-stage" id="pk-stage">
     <button class="pk-pack" id="pk-pack" style="--c:${sub.color};--cl:${sub.light}">
-      <span class="pk-top"></span>
+      <span class="pk-top"></span><span class="pk-mouth"></span>
       ${orbHTML(s, 'pk-orb')}<span class="pk-ttl">マナビデュエル</span><span class="pk-sub">${sub.name}のパック</span><span class="pk-n">${col.pending[0]}枚入り</span></button>
     <p class="pk-tap" id="pk-tap">タップして開ける</p></div><div class="pk-flash" id="pk-flash" style="--c:${sub.light}"></div>`;
   const pack = $('pk-pack');
   pack.onclick = () => {
     if (pack.classList.contains('shake')) return;
-    // ぶるぶる → 上がやぶれる → 光があふれる → カードが飛び出す
+    // ぶるぶる → 上がやぶれて光がもれる → 中からカードがせり出す → パックが下がって、カードが並ぶ
     pack.classList.add('shake'); $('pk-tap').textContent = '';
     [0, 180, 360, 540].forEach((t) => setTimeout(sfx.flip, t));
-    setTimeout(() => { pack.classList.add('tear'); sfx.tear(); }, 800);
-    setTimeout(() => { pack.classList.add('burst'); $('pk-flash').classList.add('on'); sfx.burst(); }, 1150);
-    setTimeout(() => packOpen(s), 1650);
+    setTimeout(() => { pack.classList.add('tear'); $('pk-flash').classList.add('on'); sfx.tear(); }, 800);
+    setTimeout(() => packOpen(s), 1100);
   };
 }
 function packOpen(s) {
   const n = col.pending.shift();
   const got = Col.openPack(col, s, n);
   saveCol();
-  const w = n >= 5 ? 160 : 176;
-  const mid = (n - 1) / 2;
-  $('s-pack').innerHTML = `<h2 class="scr-h" style="margin-top:56px">${SUBJECTS[s].name}のパック</h2>
-    <p class="scr-p pk-guide" id="pk-guide">カードをタップして めくろう</p>
-    <div class="pk-row">${got.map((x, i) => `<div class="pk-card fly" data-i="${i}" style="--w:${w}px;--i:${i};--dx:${(mid - i) * (w + 18)}px">
+  const w = n >= 5 ? 160 : 176, h = w * 1.4;
+  // 並んだあとの画面を、パックのうしろに作っておく（カードはパックの中にかくれた所から動かす）
+  const fin = document.createElement('div');
+  fin.className = 'pk-final'; fin.id = 'pk-final';
+  fin.innerHTML = `<h2 class="scr-h pk-fade" style="margin-top:56px">${SUBJECTS[s].name}のパック</h2>
+    <p class="scr-p pk-guide pk-fade" id="pk-guide">カードをタップして めくろう</p>
+    <div class="pk-row">${got.map((x, i) => `<div class="pk-card" data-i="${i}" style="--w:${w}px">
       <div class="pk-back" style="--c:${SUBJECTS[s].color}"><span>${s}</span></div>
       <div class="pk-front">${D.cardHTML(x.id, { w, mini: true })}
         <div class="pk-label ${x.isNew ? 'new' : x.kakera ? 'kk' : ''}">${x.isNew ? 'NEW!' : x.kakera ? 'かけら＋1' : '2枚目'}</div>
         <div class="pk-rar ${Col.rarity(x.id)}">${Col.RARITY_NAME[Col.rarity(x.id)]}</div></div></div>`).join('')}</div>
     <p class="pk-note" id="pk-note"></p>
-    <div class="row-btns" style="margin-top:22px" id="pk-btns"><button class="btn gold big" id="pk-all">ぜんぶめくる</button></div>`;
-  sfx.flip();
-  const cards = [...$('s-pack').querySelectorAll('.pk-card')];
-  const flip = (el) => {
-    if (el.classList.contains('open')) return;
-    el.classList.add('open');
-    const x = got[Number(el.dataset.i)];
-    const rr = Col.rarity(x.id);
-    if (rr === 'UR') { sfx.ultra(); el.classList.add('ur-open'); } else if (rr === 'SR') sfx.kira(); else if (x.isNew) sfx.newCard(); else sfx.flip();
-    if (cards.every((c) => c.classList.contains('open'))) packDone(s, got);
-  };
-  $('s-pack').querySelector('.pk-row').onclick = (e) => { const el = e.target.closest('.pk-card'); if (el) flip(el); };
-  $('pk-all').onclick = () => {
-    $('pk-all').disabled = true;
-    cards.filter((c) => !c.classList.contains('open')).forEach((el, k) => setTimeout(() => flip(el), k * 380));
-  };
+    <div class="row-btns pk-fade" style="margin-top:22px" id="pk-btns"><button class="btn gold big" id="pk-all">ぜんぶめくる</button></div>`;
+  $('s-pack').prepend(fin);
+  const pack = $('pk-pack');
+  const cards = [...fin.querySelectorAll('.pk-card')];
+  // 画面は縮んでいることがあるので、ずれは 1024px 基準になおして計算
+  const scale = $('stage').getBoundingClientRect().width / 1024 || 1;
+  const pr = pack.getBoundingClientRect();
+  const pcx = (pr.left + pr.width / 2) / scale, pcy = (pr.top + pr.height / 2) / scale, ptop = pr.top / scale;
+  const mid = (n - 1) / 2;
+  const off = cards.map((el) => {
+    const r = el.getBoundingClientRect();
+    return { dx: pcx - (r.left + r.width / 2) / scale, cy: (r.top + r.height / 2) / scale };
+  });
+  // 1) パックの中（前の面のうしろ）に重ねておく
+  cards.forEach((el, i) => { el.style.transition = 'none'; el.style.transform = `translate(${off[i].dx}px, ${pcy + 60 - off[i].cy}px)`; });
+  void fin.offsetWidth;
+  // 2) やぶれた口から1枚ずつせり出す
+  cards.forEach((el, i) => setTimeout(() => {
+    el.style.transition = 'transform .5s cubic-bezier(.2,.8,.3,1.15)';
+    const y = ptop - h * 0.3 - (cards.length - 1 - i) * 6;
+    el.style.transform = `translate(${off[i].dx + (i - mid) * 30}px, ${y - off[i].cy}px) rotate(${(i - mid) * 7}deg)`;
+    sfx.flip();
+  }, 120 + i * 160));
+  const risen = 120 + n * 160 + 550;
+  // 3) パックが下に消えて、カードが広がって並ぶ
+  setTimeout(() => {
+    pack.classList.add('away'); sfx.burst();
+    cards.forEach((el, i) => setTimeout(() => {
+      el.style.transition = 'transform .6s cubic-bezier(.2,.9,.3,1.1)';
+      el.style.transform = '';
+    }, i * 70));
+  }, risen);
+  // 4) 文字とボタンを出して、めくれるようにする
+  setTimeout(() => {
+    $('pk-stage')?.remove(); $('pk-flash')?.remove();
+    fin.classList.add('show');
+    cards.forEach((el) => { el.style.transition = ''; });
+    ready();
+  }, risen + 650 + n * 70);
+
+  function ready() {
+    const flip = (el) => {
+      if (el.classList.contains('open')) return;
+      el.classList.add('open');
+      const x = got[Number(el.dataset.i)];
+      const rr = Col.rarity(x.id);
+      if (rr === 'UR') { sfx.ultra(); el.classList.add('ur-open'); } else if (rr === 'SR') sfx.kira(); else if (x.isNew) sfx.newCard(); else sfx.flip();
+      if (cards.every((c) => c.classList.contains('open'))) packDone(s, got);
+    };
+    fin.querySelector('.pk-row').onclick = (e) => { const el = e.target.closest('.pk-card'); if (el) flip(el); };
+    $('pk-all').onclick = () => {
+      $('pk-all').disabled = true;
+      cards.filter((c) => !c.classList.contains('open')).forEach((el, k) => setTimeout(() => flip(el), k * 380));
+    };
+  }
 }
 // ぜんぶめくったら：まとめと、新しいカードをデッキに入れる案内
 function packDone(s, got) {
