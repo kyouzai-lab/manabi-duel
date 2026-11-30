@@ -3,7 +3,7 @@
 import { CARD, SUBJECTS, cardText, cardShort, orbHTML, EMBLEM } from './cards.js';
 import * as G from './game.js';
 import { cpuNext, cpuPick, cpuAnswer, CPU_LEVELS, setCpuLevel } from './cpu.js';
-import { hasKanji } from './judge.js';
+import { showAnswer, answerHint } from './judge.js';
 import * as Net from './online/net.js';
 import { ONLINE } from './online/config.js';
 import { sfx, unlock, soundOn, setSound } from './sound.js';
@@ -639,7 +639,7 @@ function renderDuel() {
       box.innerHTML = `${duelHead(d, 'pickMe')}<div class="timer"><i id="d-bar"></i></div>
         <div class="ttl">どの問題でとめにいく？<small>相手がまちがえそうな問題をタップ</small></div>
         <div class="choices n${d.choices.length}" style="grid-template-columns:repeat(${d.choices.length},1fr)">
-          ${d.choices.map((q, i) => `<button class="qcard" data-i="${i}"><span>${esc(q.q)}</span><span><span class="a">答え：${esc(q.a)}</span><br><span class="g">${q.g}年</span></span></button>`).join('')}</div>
+          ${d.choices.map((q, i) => `<button class="qcard" data-i="${i}"><span>${esc(q.q)}</span><span><span class="a">答え：${esc(showAnswer(q))}</span><br><span class="g">${q.g}年</span></span></button>`).join('')}</div>
         <div class="go"><button class="btn gold big" id="d-go" disabled>この問題をぶつける</button></div>`;
       box.querySelector('.choices').onclick = (e) => {
         const b = e.target.closest('.qcard'); if (!b) return;
@@ -662,7 +662,7 @@ function renderDuel() {
       box.innerHTML = `${duelHead(d, 'answerMe')}<div class="timer"><i id="d-bar"></i></div>
         <div class="qbig">${esc(d.q.q)}</div>
         <form class="ansrow" id="d-form" autocomplete="off">
-          <input id="d-in" placeholder="ここをタップして、ひらがなか数字で" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <input id="d-in" placeholder="${answerHint(d.q)}" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false">
           <button class="btn gold big" type="submit">こたえる</button><button class="btn ghost" type="button" id="d-skip">わからない</button></form>
         <div class="warn" id="d-warn"></div>`;
       const input = $('d-in');
@@ -672,7 +672,6 @@ function renderDuel() {
         e.preventDefault();
         const v = input.value.trim();
         if (!v) return;
-        if (hasKanji(v)) { $('d-warn').textContent = 'ひらがなで入れてね（漢字にしなくてOK）'; return; }
         send(v);
       };
       $('d-skip').onclick = () => send(null);
@@ -681,7 +680,7 @@ function renderDuel() {
     } else {
       const self = d.answerer === d.by;
       box.innerHTML = `${duelHead(d, 'wait')}<div class="qbig">${esc(d.q.q)}</div>
-        <div class="wait">${self ? '' : `<span class="a">答え：${esc(d.q.a)}</span><br>`}${who(d.answerer)}が答えている<span class="dots"></span></div>`;
+        <div class="wait">${self ? '' : `<span class="a">答え：${esc(showAnswer(d.q))}</span><br>`}${who(d.answerer)}が答えている<span class="dots"></span></div>`;
       if (mode === 'cpu') schedule(() => doAction(OPP, { k: 'ans', x: cpuAnswer(d.q) }), 2500 + Math.random() * 4000);
       else stallGuard(G.ANSWER_SEC, { k: 'ans', x: null });
     }
@@ -696,7 +695,7 @@ function renderDuel() {
   else big = `<div class="big ng">${d.input ? 'ざんねん…' : '時間ぎれ・パス'}${self ? '' : '　全力！'}</div>`;
   const inputLine = d.input ? `${who(d.answerer)}の答え：<span class="${d.correct ? '' : 'mine'}">${esc(d.input)}</span>　` : '';
   box.innerHTML = `${duelHead(d, 'wait')}<div class="res">${big}
-    <div class="qa">${esc(d.q.q)}<br>${inputLine}答え <b>${esc(d.q.a)}</b></div>
+    <div class="qa">${esc(d.q.q)}<br>${inputLine}答え <b>${esc(showAnswer(d.q))}</b></div>
     <div class="lines">${o.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div></div>`;
   if (!d.correct && !self && d.answerer === ME) box.classList.add('shake');
   // 結果を見せたら、それぞれの画面で反映する（反映は入力なしで決まるので2台で同じ）
@@ -773,7 +772,7 @@ function goTitle() { if (mode === 'online') leaveOnline(); else goHome(); }
 function rvRow(h, label) {
   const s = SUBJECTS[h.q.s];
   return `<div class="rv" style="--c:${s.color}"><div class="s">${h.q.s}</div><div>${esc(h.q.q)}</div>
-    <div class="ans">${h.input ? `${label}：<span class="${h.correct ? '' : 'mine'}">${esc(h.input)}</span><br>` : `${label}：答えなかった<br>`}答え <b>${esc(h.q.a)}</b></div></div>`;
+    <div class="ans">${h.input ? `${label}：<span class="${h.correct ? '' : 'mine'}">${esc(h.input)}</span><br>` : `${label}：答えなかった<br>`}答え <b>${esc(showAnswer(h.q))}</b></div></div>`;
 }
 function showReview() {
   show('s-review');

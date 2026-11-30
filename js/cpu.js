@@ -1,5 +1,6 @@
 // 練習モードのCPU（この端末の中だけで動くので Math.random を使ってよい）
 import { CARD } from './cards.js';
+import { showAnswer } from './judge.js';
 import { canPlay, canAttack, attackTargets, validTargets, findCreature, atkOf, defOf, opp } from './game.js';
 
 // CPUの強さ。rate＝問題に正解する確率、pick＝問題のえらび方、miss＝攻撃できるのにうっかり見のがす確率
@@ -76,5 +77,5 @@ export function cpuPick(choices) {
 }
 
 export function cpuAnswer(q) {
-  return Math.random() < lv.rate ? q.a : null;
+  return Math.random() < lv.rate ? showAnswer(q) : null;
 }
