@@ -1,5 +1,5 @@
 // CPUどうしで何試合も回して、ルールがこわれないか・1試合の長さを見る
-import { newGame, playCard, attack, pickQuestion, answer, resolve, endTurn } from '../js/game.js';
+import { newGame, playCard, attack, pickQuestion, answer, needsAnswer, resolve, endTurn } from '../js/game.js';
 import { cpuNext, cpuPick, cpuAnswer } from '../js/cpu.js';
 import { fresh, autoDeck, MAX_COPY } from '../js/collection.js';
 import { CARDS } from '../js/cards.js';
@@ -27,7 +27,7 @@ for (let k = 0; k < N; k++) {
     if (g.duel) {
       const d = g.duel;
       if (d.step === 'pick') pickQuestion(g, d.by, cpuPick(d.choices));
-      else if (d.step === 'answer') answer(g, d.answerer, cpuAnswer(d.q));
+      else if (d.step === 'answer') { for (const pi of [0, 1]) if (needsAnswer(g, pi)) answer(g, pi, cpuAnswer(d.q)); }
       else resolve(g);
       continue;
     }

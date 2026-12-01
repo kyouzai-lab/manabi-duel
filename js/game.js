@@ -197,7 +197,7 @@ export function attack(g, pi, atkUid, target) {
   c.tired = c.attacks >= (card.ab === 'twice' ? 2 : 1);
   let n = card.ab === 'pick4' ? 4 : card.ab === 'master' ? 5 : 3;
   if (p.aim) { n = Math.max(n, p.aim); p.aim = 0; }
-  g.duel = { kind: 'attack', by: pi, answerer: opp(pi), step: 'pick', choices: takeQuestions(g, card.s, n), attacker: atkUid, target, s: card.s };
+  g.duel = { kind: 'attack', by: pi, answerer: opp(pi), step: 'pick', choices: takeQuestions(g, card.s, n), attacker: atkUid, target, s: card.s, ans: {} };
   const tName = target === 'life' ? '直接攻撃' : `「${CARD[findCreature(g, target).c.id].name}」`;
   log(g, `${p.name}の「${card.name}」が${tName}！`);
   return true;
@@ -215,15 +215,33 @@ export function pickQuestion(g, pi, index) {
 }
 
 // text が null なら「わからない」か時間ぎれ
+// 攻撃のときは攻撃側と守る側の2人とも答える（2人そろったら結果へ）。呪文は answerer だけ
 export function answer(g, pi, text) {
   const d = g.duel;
-  if (!d || d.step !== 'answer' || d.answerer !== pi) return false;
-  d.input = text == null ? '' : String(text);
-  d.correct = text != null && isCorrect(text, d.q);
-  g.history.push({ q: d.q, by: d.by, answerer: d.answerer, input: d.input, correct: d.correct, turn: g.turn, kind: d.kind, card: d.kind === 'attack' ? findCreature(g, d.attacker)?.c.id : d.card });
+  if (!d || d.step !== 'answer') return false;
+  const r = { input: text == null ? '' : String(text), correct: text != null && isCorrect(text, d.q) };
+  const card = d.kind === 'attack' ? findCreature(g, d.attacker)?.c.id : d.card;
+  const hist = (who, a) => g.history.push({ q: d.q, by: d.by, answerer: who, input: a.input, correct: a.correct, turn: g.turn, kind: d.kind, card });
+  if (d.kind === 'attack') {
+    if ((pi !== 0 && pi !== 1) || d.ans[pi]) return false;
+    d.ans[pi] = r;
+    if (!d.ans[0] || !d.ans[1]) return true;
+    hist(d.by, d.ans[d.by]); hist(d.answerer, d.ans[d.answerer]);
+    d.atkOk = d.ans[d.by].correct;
+    d.input = d.ans[d.answerer].input; d.correct = d.ans[d.answerer].correct;
+  } else {
+    if (d.answerer !== pi) return false;
+    d.input = r.input; d.correct = r.correct;
+    hist(pi, r);
+  }
   d.outcome = computeOutcome(g);
   d.step = 'result';
   return true;
+}
+// いま pi が答える番か（まだ答えていないか）
+export function needsAnswer(g, pi) {
+  const d = g.duel;
+  return !!d && d.step === 'answer' && (d.kind === 'attack' ? !d.ans[pi] : d.answerer === pi);
 }
 
 // ダメージをバリアで減らす（ためしに計算するだけなら consume=false）
@@ -252,20 +270,28 @@ function computeOutcome(g) {
       out.lines.push(`はねかえし！「${CARD[t0.id].name}」が攻撃を0にした`);
       return out;
     }
-    const atkP = ok ? r50(master ? full * 3 / 4 : full / 2) : full;
+    // 攻撃側がまちがえたら攻撃力は半分（正解ならそのまま）
+    const aOk = d.atkOk;
+    const atkP = aOk ? full : r50(master ? full * 3 / 4 : full / 2);
     out.atkFull = full; out.atkP = atkP;
-    out.lines.push(ok ? `攻撃力 ${full} → ${atkP}（${master ? '3/4' : '半分'}）` : `攻撃力 ${full}（全力）`);
+    out.lines.push(aOk ? `攻撃力 ${full}（そのまま）` : `攻撃力 ${full} → ${atkP}（${master ? '3/4' : '半分'}）`);
     // 【せいちょう】相手がまちがえたら、ずっと攻撃力 +300
     if (!ok && CARD[a.id].ab === 'grow') { out.fx.push({ t: 'grow', uid: a.uid, n: 300 }); out.lines.push(`せいちょう！「${CARD[a.id].name}」の攻撃力 ＋300`); }
     const dmgLine = (who, n) => { const s = shield(g, who, n, false); return `${P(g, who).name}に ${s.dmg} のダメージ` + (s.blocked ? `（バリアで −${s.blocked}）` : ''); };
     if (d.target === 'life') {
-      out.fx.push({ t: 'dmg', who: other, n: atkP });
-      out.lines.push(dmgLine(other, atkP));
+      // 直接攻撃：守る側が正解したらダメージ半分
+      const dmg = ok ? r50(atkP / 2) : atkP;
+      if (ok) out.lines.push(`守りの正解！ダメージ ${atkP} → ${dmg}（半分）`);
+      out.fx.push({ t: 'dmg', who: other, n: dmg });
+      out.lines.push(dmgLine(other, dmg));
     } else {
       // 攻撃されたクリーチャーは守備力で受ける
       const t = findCreature(g, d.target).c;
-      const defP = defOf(t);
+      // 守る側がまちがえたら守備力は半分（正解ならそのまま）
+      const def0 = defOf(t);
+      const defP = ok ? def0 : r50(def0 / 2);
       out.defP = defP;
+      out.lines.push(ok ? `守備力 ${def0}（そのまま）` : `守備力 ${def0} → ${defP}（半分）`);
       if (atkP > defP) {
         out.fx.push({ t: 'kill', uid: t.uid });
         out.lines.push(`攻撃 ${atkP} 対 守備 ${defP}：「${CARD[t.id].name}」をたおした！`);
@@ -276,7 +302,9 @@ function computeOutcome(g) {
         out.fx.push({ t: 'dmg', who: by, n: defP - atkP });
         out.lines.push(`攻撃 ${atkP} 対 守備 ${defP}：はね返された！`, dmgLine(by, defP - atkP));
       } else {
-        out.lines.push(`攻撃 ${atkP} 対 守備 ${defP}：ひきわけ。どちらもこわれない`);
+        // 同じなら相打ち：どちらも墓地へ
+        out.fx.push({ t: 'kill', uid: t.uid }, { t: 'kill', uid: a.uid });
+        out.lines.push(`攻撃 ${atkP} 対 守備 ${defP}：相打ち！どちらもたおれた`);
       }
     }
     return out;

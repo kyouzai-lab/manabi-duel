@@ -20,7 +20,7 @@ let mySubjects = [];
 let ui = { mode: null };           // mode: {kind:'attack'|'spell', uid}
 let duelKey = '';
 let resultShown = false;
-const T = { cpu: null, tick: null, stall: null, offline: null };
+const T = { cpu: null, tick: null, stall: null, offline: null, resend: null };
 // オンラインの状態
 const net = { db: null, code: null, room: null, gameAt: null, applied: 0, sending: false, unRoom: null, unLog: null };
 
@@ -348,7 +348,7 @@ function actionSound(a, card) {
   if (a.k === 'play') (card?.type === 'spell' ? sfx.spell : sfx.summon)();
   else if (a.k === 'atk') sfx.attack();
   else if (a.k === 'pick') sfx.pick();
-  else if (a.k === 'ans' && g.duel) (g.duel.correct ? sfx.ok : sfx.ng)();
+  else if (a.k === 'ans' && g.duel) ((g.duel.kind === 'attack' ? g.duel.ans[a.p]?.correct : g.duel.correct) ? sfx.ok : sfx.ng)();
   else if (a.k === 'end' && g.active === ME && g.phase === 'main') sfx.myturn();
 }
 // 自分（または練習のCPU）の行動を出す
@@ -559,7 +559,7 @@ function stallGuard(sec, action) {
 }
 
 // ---------- 対決 ----------
-function hideDuel() { $('s-duel').hidden = true; duelKey = ''; clearInterval(T.tick); clearTimeout(T.stall); }
+function hideDuel() { $('s-duel').hidden = true; duelKey = ''; clearInterval(T.tick); clearTimeout(T.stall); clearInterval(T.resend); }
 
 function countdown(sec, onEnd) {
   clearInterval(T.tick);
@@ -587,8 +587,9 @@ function duelHead(d, view) {
     const tc = d.target === 'life' ? null : G.findCreature(g, d.target).c;
     const tgt = tc ? cardHTML(tc.id, { mini: true, fc: tc }) : `<div class="vs">ライフ ${g.players[d.answerer].life}</div>`;
     left = `${cardHTML(a.id, { mini: true, fc: a })}<div class="vs">→</div>${tgt}`;
-    const vsDef = tc ? `　守備力 ${G.defOf(tc)} で受ける` : '';
-    if (view === 'answerMe') msg = `「${CARD[a.id].name}」攻撃力 ${P} の攻撃が来る！<small>正解すれば ${Math.round(P / 100) * 50} に半分${vsDef}</small>`;
+    const half = (n) => Math.round(n / 100) * 50;
+    if (view === 'answerMe' && d.by === ME) msg = `あなたの攻撃！ 攻撃力 ${P}<small>まちがえると ${half(P)} に半分</small>`;
+    else if (view === 'answerMe') msg = `「${CARD[a.id].name}」攻撃力 ${P} の攻撃が来る！<small>${tc ? `まちがえると守備力 ${G.defOf(tc)} が ${half(G.defOf(tc))} に半分` : '正解すればダメージ半分'}</small>`;
     else msg = `${d.by === ME ? 'あなた' : esc(by.name)}の攻撃<small>${SUBJECTS[d.s].name}の問題</small>`;
   } else {
     const c = CARD[d.card];
@@ -623,10 +624,10 @@ function spellHint(c) {
 
 function renderDuel() {
   const d = g.duel;
-  const key = [g.history.length, d.kind, d.step, d.q?.id, d.done, d.choices?.map((q) => q.id).join()].join('|');
+  const key = [g.history.length, d.kind, d.step, d.q?.id, d.done, d.choices?.map((q) => q.id).join(), d.ans?.[ME] ? 1 : 0].join('|');
   if (key === duelKey) return;
   duelKey = key;
-  clearInterval(T.tick); clearTimeout(T.stall);
+  clearInterval(T.tick); clearTimeout(T.stall); clearInterval(T.resend);
   const box = $('s-duel');
   box.hidden = false;
   box.classList.remove('shake');
@@ -637,10 +638,10 @@ function renderDuel() {
     if (d.by === ME) {
       let sel = -1;
       box.innerHTML = `${duelHead(d, 'pickMe')}<div class="timer"><i id="d-bar"></i></div>
-        <div class="ttl">どの問題でとめにいく？<small>相手がまちがえそうな問題をタップ</small></div>
+        <div class="ttl">${d.kind === 'attack' ? 'どの問題で勝負する？<small>自分はとけて、相手がまちがえそうな問題をタップ</small>' : 'どの問題でとめにいく？<small>相手がまちがえそうな問題をタップ</small>'}</div>
         <div class="choices n${d.choices.length}" style="grid-template-columns:repeat(${d.choices.length},1fr)">
-          ${d.choices.map((q, i) => `<button class="qcard" data-i="${i}"><span>${esc(q.q)}</span><span><span class="a">答え：${esc(showAnswer(q))}</span><br><span class="g">${q.g}年</span></span></button>`).join('')}</div>
-        <div class="go"><button class="btn gold big" id="d-go" disabled>この問題をぶつける</button></div>`;
+          ${d.choices.map((q, i) => `<button class="qcard" data-i="${i}"><span>${esc(q.q)}</span><span>${d.kind === 'attack' ? '' : `<span class="a">答え：${esc(showAnswer(q))}</span><br>`}<span class="g">${q.g}年</span></span></button>`).join('')}</div>
+        <div class="go"><button class="btn gold big" id="d-go" disabled>${d.kind === 'attack' ? 'この問題で勝負' : 'この問題をぶつける'}</button></div>`;
       box.querySelector('.choices').onclick = (e) => {
         const b = e.target.closest('.qcard'); if (!b) return;
         sel = Number(b.dataset.i);
@@ -658,7 +659,8 @@ function renderDuel() {
   }
 
   if (d.step === 'answer') {
-    if (d.answerer === ME) {
+    const both = d.kind === 'attack';
+    if (G.needsAnswer(g, ME)) {
       box.innerHTML = `${duelHead(d, 'answerMe')}<div class="timer"><i id="d-bar"></i></div>
         <div class="qbig">${esc(d.q.q)}</div>
         <form class="ansrow" id="d-form" autocomplete="off">
@@ -667,7 +669,14 @@ function renderDuel() {
         <div class="warn" id="d-warn"></div>`;
       const input = $('d-in');
       let sent = false;
-      const send = (text) => { if (sent) return; sent = true; clearInterval(T.tick); input.blur(); doAction(ME, { k: 'ans', x: text == null ? null : text.slice(0, 40) }); };
+      const send = (text) => {
+        if (sent) return; sent = true; clearInterval(T.tick); input.blur(); input.disabled = true;
+        const act = () => doAction(ME, { k: 'ans', x: text == null ? null : text.slice(0, 40) });
+        act();
+        // オンラインで相手と同時に送ると片方が通らないことがあるので、通るまで送りなおす
+        clearInterval(T.resend);
+        T.resend = setInterval(() => { if (g && G.needsAnswer(g, ME)) act(); else clearInterval(T.resend); }, 400);
+      };
       $('d-form').onsubmit = (e) => {
         e.preventDefault();
         const v = input.value.trim();
@@ -677,10 +686,13 @@ function renderDuel() {
       $('d-skip').onclick = () => send(null);
       setTimeout(() => input.focus(), 50);
       countdown(G.ANSWER_SEC, () => send(null));
+      // 攻撃はCPUも同時に答える
+      if (both && mode === 'cpu') schedule(() => { if (g && G.needsAnswer(g, OPP)) doAction(OPP, { k: 'ans', x: cpuAnswer(d.q) }); }, 2500 + Math.random() * 4000);
     } else {
       const self = d.answerer === d.by;
       box.innerHTML = `${duelHead(d, 'wait')}<div class="qbig">${esc(d.q.q)}</div>
-        <div class="wait">${self ? '' : `<span class="a">答え：${esc(showAnswer(d.q))}</span><br>`}${who(d.answerer)}が答えている<span class="dots"></span></div>`;
+        <div class="wait">${self || both ? '' : `<span class="a">答え：${esc(showAnswer(d.q))}</span><br>`}${who(both ? OPP : d.answerer)}が答えている<span class="dots"></span></div>`;
+      if (both) { if (mode !== 'cpu') stallGuard(G.ANSWER_SEC, { k: 'ans', x: null }); return; }
       if (mode === 'cpu') schedule(() => doAction(OPP, { k: 'ans', x: cpuAnswer(d.q) }), 2500 + Math.random() * 4000);
       else stallGuard(G.ANSWER_SEC, { k: 'ans', x: null });
     }
@@ -693,11 +705,18 @@ function renderDuel() {
   let big;
   if (d.correct) big = `<div class="big ok">せいかい！${self ? '' : ' バリア！'}</div>`;
   else big = `<div class="big ng">${d.input ? 'ざんねん…' : '時間ぎれ・パス'}${self ? '' : '　全力！'}</div>`;
-  const inputLine = d.input ? `${who(d.answerer)}の答え：<span class="${d.correct ? '' : 'mine'}">${esc(d.input)}</span>　` : '';
+  let inputLine = d.input ? `${who(d.answerer)}の答え：<span class="${d.correct ? '' : 'mine'}">${esc(d.input)}</span>　` : '';
+  if (d.kind === 'attack') {
+    // 2人とも答えた：自分の○×を大きく、2人の答えをならべる
+    const my = d.ans[ME], op = d.ans[OPP];
+    big = `<div class="big ${my.correct ? 'ok' : 'ng'}">${my.correct ? 'せいかい！' : my.input ? 'ざんねん…' : '時間ぎれ・パス'}</div>`;
+    const one = (i, a) => `${who(i)} ${a.correct ? '○' : '×'}${a.input ? ` <span class="${a.correct ? '' : 'mine'}">${esc(a.input)}</span>` : ''}`;
+    inputLine = `${one(ME, my)}　／　${one(OPP, op)}<br>`;
+  }
   box.innerHTML = `${duelHead(d, 'wait')}<div class="res">${big}
     <div class="qa">${esc(d.q.q)}<br>${inputLine}答え <b>${esc(showAnswer(d.q))}</b></div>
     <div class="lines">${o.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div></div>`;
-  if (!d.correct && !self && d.answerer === ME) box.classList.add('shake');
+  if (d.kind === 'attack' ? !d.ans[ME].correct : (!d.correct && !self && d.answerer === ME)) box.classList.add('shake');
   // 結果を見せたら、それぞれの画面で反映する（反映は入力なしで決まるので2台で同じ）
   const h = g.history.length;
   schedule(() => {
@@ -715,7 +734,7 @@ function myStats() {
   return {
     answered: mine.length,
     correct: mine.filter((h) => h.correct).length,
-    blocked: mine.filter((h) => h.correct && h.kind === 'attack').length,
+    blocked: mine.filter((h) => h.correct && h.kind === 'attack' && h.by !== ME).length,
   };
 }
 function showResult() {
@@ -735,7 +754,7 @@ function showResult() {
   $('s-result').innerHTML = `${win ? '<div class="r-rays"><i></i></div>' : ''}<div class="result-wrap">
     <div class="rbig ${win ? 'win' : 'lose'}">${draw ? 'ひきわけ' : win ? 'かち！' : 'まけ…'}</div>
     <div class="why">${why}</div>
-    <div class="stats"><div><b>${st.answered}</b><span>答えた問題</span></div><div><b>${st.correct}</b><span>正解</span></div><div><b>${st.blocked}</b><span>半分にした攻撃</span></div></div>
+    <div class="stats"><div><b>${st.answered}</b><span>答えた問題</span></div><div><b>${st.correct}</b><span>正解</span></div><div><b>${st.blocked}</b><span>守りで正解</span></div></div>
     ${nPack ? `<div class="r-pack"><button class="btn gold big glow" id="r-pack">🎁 パックを開ける</button><small>カード${CU.col.pending[0]}枚${win ? '・勝って＋1' : ''}${st.correct >= 5 ? '・5問正解で＋1' : ''}</small></div>` : ''}
     <div class="row-btns"><button class="btn ${nPack ? 'ghost' : 'gold'} big" id="r-review">ふりかえり</button>${again}<button class="btn ghost" id="r-title">タイトルへ</button></div></div>`;
   if (nPack) $('r-pack').onclick = () => CU.openPacks(() => {

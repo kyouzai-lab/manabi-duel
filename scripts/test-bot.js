@@ -14,7 +14,7 @@ window.__bot = setInterval(() => {
       if (d.step === 'pick' && d.by === ME && document.querySelector('.qcard') && !md.net.sending) {
         document.querySelectorAll('.qcard')[0].click();
         document.getElementById('d-go').click();
-      } else if (d.step === 'answer' && d.answerer === ME && document.getElementById('d-in') && !md.net.sending) {
+      } else if (d.step === 'answer' && (d.kind === 'attack' ? !d.ans[ME] : d.answerer === ME) && document.getElementById('d-in') && !document.getElementById('d-in').disabled && !md.net.sending) {
         document.getElementById('d-in').value = Math.random() < 0.5 ? d.q.a : 'ちがう';
         document.querySelector('#d-form button[type=submit]').click();
       }
