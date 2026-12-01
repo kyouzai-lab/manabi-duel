@@ -8,7 +8,7 @@
 <title>マナビデュエル</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <div id="stage">
@@ -96,6 +96,28 @@
   <section id="s-deck" class="screen" hidden></section>
   <section id="s-zukan" class="screen" hidden></section>
 
+  <!-- かんたんルール（最初に1回出る。あそびかたボタンでも出る） -->
+  <div class="modal" id="rules" hidden>
+    <div class="modal-box rules-box">
+      <h2>ルールは4つ</h2>
+      <div class="rules">
+        <div class="rule"><i>1</i><b>カードを出す</b>
+          <div class="pic"><span class="mn"></span><span class="mn"></span><span class="mn off"></span><em>→</em><span class="cd"></span></div>
+          <p>マナの数だけ出せる</p></div>
+        <div class="rule"><i>2</i><b>攻撃すると問題</b>
+          <div class="pic"><span class="cd"></span><em>？</em><span class="cd foe"></span></div>
+          <p>2人とも同じ問題に答える</p></div>
+        <div class="rule"><i>3</i><b>まちがえると半分</b>
+          <div class="pic num"><s>900</s><em>→</em><strong>450</strong></div>
+          <p>攻める人は攻撃力<br>守る人は守備力</p></div>
+        <div class="rule"><i>4</i><b>ライフ0で勝ち</b>
+          <div class="pic num"><s>4000</s><em>→</em><strong>0</strong></div>
+          <p>相手のライフをへらそう</p></div>
+      </div>
+      <div class="row-btns"><button class="btn ghost" id="btn-rules-more">くわしく</button><button class="btn gold big" id="btn-rules-close">わかった</button></div>
+    </div>
+  </div>
+
   <!-- あそびかた -->
   <div class="modal" id="howto" hidden>
     <div class="modal-box">
@@ -113,6 +135,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=8"></script>
+<script type="module" src="js/main.js?v=9"></script>
 </body>
 </html>

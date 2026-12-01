@@ -653,3 +653,19 @@ html, body { font-family: var(--ui); }
 /* 初めての案内（最初のCPU戦だけ・ログの所に出す） */
 .band .log.guide { color: #ffe08a; font-size: 15px; font-weight: 800; text-shadow: 0 0 12px #ffcf5a88; animation: guidePulse 1.6s ease-in-out infinite; }
 @keyframes guidePulse { 50% { opacity: .55; } }
+
+/* かんたんルール（最初に出る4まい） */
+.rules-box { width: min(940px, 94vw); max-width: none; text-align: center; }
+.rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0 24px; }
+.rule { position: relative; padding: 26px 10px 14px; border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); border-radius: 14px; background: #0b123088; }
+.rule > i { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; color: #2a1d05; background: linear-gradient(180deg, var(--gold2), var(--gold)); }
+.rule > b { display: block; font-size: 21px; color: var(--gold2); letter-spacing: .04em; }
+.rule p { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.5; min-height: 3em; }
+.rule .pic { height: 92px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.rule .pic em { font-style: normal; font-weight: 900; font-size: 26px; color: var(--gold2); }
+.rule .mn { width: 18px; height: 18px; border-radius: 50%; background: var(--gold2); box-shadow: 0 0 10px var(--gold); }
+.rule .mn.off { background: transparent; border: 2px solid var(--gold3); box-shadow: none; }
+.rule .cd { width: 44px; height: 62px; border-radius: 6px; border: 2px solid var(--gold); background: linear-gradient(160deg, #2b3a7a, #101a44); box-shadow: 0 4px 10px #0008; }
+.rule .cd.foe { background: linear-gradient(160deg, #7a2b45, #44101f); }
+.rule .num s { font-size: 24px; color: var(--sub); }
+.rule .num strong { font-size: 40px; font-weight: 900; color: var(--gold2); text-shadow: 0 0 16px #d9b66088; }

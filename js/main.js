@@ -99,7 +99,7 @@ $('in-name').maxLength = ONLINE.nameMaxLength;
 const saveName = () => store.set('name', $('in-name').value.trim());
 $('btn-cpu').onclick = () => { saveName(); mode = 'cpu'; renderSubjects($('subj-grid')); show('s-subject'); };
 $('btn-online').onclick = () => { saveName(); openOnline(); };
-$('btn-howto').onclick = () => { $('howto').hidden = false; };
+$('btn-howto').onclick = () => { $('rules').hidden = false; };
 $('btn-deck').onclick = () => { saveName(); CU.openDeck(goHome); };
 $('btn-zukan').onclick = () => { saveName(); CU.openZukan(goHome); };
 // タイトルへ（パックがのこっていたら、ずかんに印）
@@ -117,6 +117,10 @@ CU.setupCollect({
 CU.bindCollect();
 goHome();
 $('btn-howto-close').onclick = () => { $('howto').hidden = true; };
+// かんたんルール：はじめて開いたときに1回だけ自分から出る
+$('btn-rules-close').onclick = () => { $('rules').hidden = true; store.set('rules', 'seen'); };
+$('btn-rules-more').onclick = () => { $('rules').hidden = true; store.set('rules', 'seen'); $('howto').hidden = false; };
+if (store.get('rules') !== 'seen') $('rules').hidden = false;
 
 // ---------- 教科えらび（練習と待合室で使う） ----------
 function loadSubjects() {
