@@ -15,12 +15,12 @@ const KEY = 'manabiDuel.collection';
 const BASE_CREATURES = 10;
 const BASE_SPELLS = { 算: ['sas1', 'sas5'], 社: ['shs5', 'shs1'], 理: ['ris2', 'ris6'], 国: ['kos4', 'kos1'] };
 const num = (id) => Number(id.slice(3));
-// クリーチャー：c1〜c10 基本・c13 c14 c20 スーパーレア・c21 ウルトラレア・ほかはレア
+// クリーチャー：c1〜c10 基本・c13 c14 c20 c28 スーパーレア・c21 ウルトラレア・ほかはレア
 export function rarity(id) {
   const c = CARD[id];
   if (c.type === 'creature') {
     const n = num(id);
-    return n <= BASE_CREATURES ? 'N' : n === 21 ? 'UR' : (n === 13 || n === 14 || n === 20) ? 'SR' : 'R';
+    return n <= BASE_CREATURES ? 'N' : n === 21 ? 'UR' : (n === 13 || n === 14 || n === 20 || n === 28) ? 'SR' : 'R';
   }
   return BASE_SPELLS[c.s].includes(id) ? 'N' : 'R';
 }
@@ -56,8 +56,9 @@ export const owned = (col, id) => Math.min(maxCopy(id), col.own[id] || 0);
 export const kinds = (col) => CARDS.filter((c) => owned(col, c.id) > 0).length;
 
 // ---------- パック ----------
-// 試合が終わったときにもらえる枚数：基本3枚、勝つと＋1、5問以上正解で＋1
-export function packSize({ win, correct }) { return 3 + (win ? 1 : 0) + (correct >= 5 ? 1 : 0); }
+// 試合が終わったときにもらえる枚数：基本3枚、勝つと＋1、答えた問題の7割以上正解で＋1（2026-12-02 に「5問正解」から変更）
+export const goodAnswers = ({ correct, answered }) => answered > 0 && correct >= answered * 0.7;
+export function packSize({ win, correct, answered }) { return 3 + (win ? 1 : 0) + (goodAnswers({ correct, answered }) ? 1 : 0); }
 
 // その教科の「基本カード以外」から n 枚。1枚ごとに UR_RATE でウルトラレア・SR_RATE でスーパーレア
 export function openPack(col, s, n, rand = Math.random) {

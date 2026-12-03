@@ -4,14 +4,15 @@ import { cpuNext, cpuPick, cpuAnswer } from '../js/cpu.js';
 import { fresh, autoDeck, MAX_COPY } from '../js/collection.js';
 import { CARDS } from '../js/cards.js';
 
-// デッキ：random=いまのランダム（カード集めなし） / base=基本カードだけ / old=前の80枚ぜんぶ / full=120枚ぜんぶそろった
+// デッキ：random=いまのランダム（カード集めなし） / base=基本カードだけ / old=前の80枚ぜんぶ / v120=第2弾より前の120枚ぜんぶ / full=160枚ぜんぶそろった
 //   node scripts/sim.js 500 base full  … A は基本カードだけ、B は全部そろった
 //   TURNS=10 node scripts/sim.js 500 full full  … みじかい試合（10ターン）
 const MODE = [process.argv[3] || 'random', process.argv[4] || process.argv[3] || 'random'];
 const FULL = fresh(); for (const c of CARDS) FULL.own[c.id] = MAX_COPY;
 const BASE = fresh();
 const OLD = fresh(); for (const c of CARDS) if (!c.pack) OLD.own[c.id] = MAX_COPY; // パック用（2026-11-29）より前の80枚
-const deckFor = (mode, subj) => (mode === 'random' ? null : autoDeck(mode === 'full' ? FULL : mode === 'old' ? OLD : BASE, subj));
+const V120 = fresh(); for (const c of CARDS) if (!/c2[2-8]$|s1[0-2]$/.test(c.id)) V120.own[c.id] = MAX_COPY; // 第2弾（2026-12-02）より前
+const deckFor = (mode, subj) => (mode === 'random' ? null : autoDeck(mode === 'full' ? FULL : mode === 'old' ? OLD : mode === 'v120' ? V120 : BASE, subj));
 
 const SUBJ = ['算', '社', '理', '国'];
 const N = Number(process.argv[2] || 300);

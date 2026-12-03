@@ -61,7 +61,8 @@ function worthPlaying(g, ci, c) {
     case 'aim': return me.field.some((x) => canAttack(g, ci, x.uid));
     case 'boost': return me.field.some((x) => canAttack(g, ci, x.uid));
     case 'swap': return me.field.some((x) => defOf(x) > atkOf(x) + 300);
-    case 'allWeak': return g.players[opp(ci)].field.length >= 1;
+    case 'allWeak': case 'allSeal': return g.players[opp(ci)].field.length >= 1;
+    case 'teamUp': return me.field.filter((x) => canAttack(g, ci, x.uid)).length >= 2;
     default: return true;
   }
 }

@@ -8,7 +8,7 @@ import * as Net from './online/net.js';
 import { ONLINE } from './online/config.js';
 import { sfx, unlock, soundOn, setSound } from './sound.js';
 import * as CU from './collect-ui.js';
-import { rarity } from './collection.js';
+import { rarity, goodAnswers } from './collection.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -622,6 +622,9 @@ function spellHint(c) {
     case 'swap': return `攻撃力と守備力を入れかえ・正解なら攻撃力 ＋${v}`;
     case 'mana': return `正解なら次のマナ ＋${v}・まちがえたら ＋${h}`;
     case 'steal': return `まちがえると ${v}・正解すれば ${h} うばわれる`;
+    case 'teamUp': return `正解なら全員の攻撃力 ＋${v}・まちがえたら ＋${h}`;
+    case 'copy': return 'まちがえるとコピーされる・正解すればコピーは半分の強さ';
+    case 'allSeal': return 'まちがえると全員 次のターン攻撃できない・正解すれば攻撃力半分';
   }
   return '';
 }
@@ -748,7 +751,7 @@ function showResult() {
   if (!draw) (win ? sfx.win : sfx.lose)();
   // パック：ひきわけ以外はもらえる（やめたときは、ここに来ない）
   if (mode === 'cpu') store.set('guide', 'done'); // 案内は最初の1試合だけ
-  if (!draw && !g.packGiven) { g.packGiven = true; CU.earnPack({ win, correct: st.correct }); }
+  if (!draw && !g.packGiven) { g.packGiven = true; CU.earnPack({ win, correct: st.correct, answered: st.answered }); }
   const nPack = CU.pendingCount();
   const op = esc(oppName());
   const why = g.endReason === 'turns' ? `${g.turnLimit}ターンで決着。ライフ ${g.players[ME].life} 対 ${g.players[OPP].life}`
@@ -759,7 +762,7 @@ function showResult() {
     <div class="rbig ${win ? 'win' : 'lose'}">${draw ? 'ひきわけ' : win ? 'かち！' : 'まけ…'}</div>
     <div class="why">${why}</div>
     <div class="stats"><div><b>${st.answered}</b><span>答えた問題</span></div><div><b>${st.correct}</b><span>正解</span></div><div><b>${st.blocked}</b><span>守りで正解</span></div></div>
-    ${nPack ? `<div class="r-pack"><button class="btn gold big glow" id="r-pack">🎁 パックを開ける</button><small>カード${CU.col.pending[0]}枚${win ? '・勝って＋1' : ''}${st.correct >= 5 ? '・5問正解で＋1' : ''}</small></div>` : ''}
+    ${nPack ? `<div class="r-pack"><button class="btn gold big glow" id="r-pack">🎁 パックを開ける</button><small>カード${CU.col.pending[0]}枚${win ? '・勝って＋1' : ''}${goodAnswers(st) ? '・7割正解で＋1' : ''}</small></div>` : ''}
     <div class="row-btns"><button class="btn ${nPack ? 'ghost' : 'gold'} big" id="r-review">ふりかえり</button>${again}<button class="btn ghost" id="r-title">タイトルへ</button></div></div>`;
   if (nPack) $('r-pack').onclick = () => CU.openPacks(() => {
     show('s-result');

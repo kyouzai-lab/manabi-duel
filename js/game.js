@@ -79,7 +79,13 @@ function removeCreature(g, owner, uid) {
   const c = p.field.find((x) => x.uid === uid);
   if (!c) return;
   p.field = p.field.filter((x) => x.uid !== uid);
-  if (CARD[c.id].ab === 'revive' && !c.revived) {
+  // 【ばくはつ】たおされたら、相手のクリーチャー全部の守備力 −500
+  if (CARD[c.id].ab === 'boom') {
+    const o = P(g, opp(owner));
+    log(g, `ばくはつ！ 「${CARD[c.id].name}」が ${o.name}のクリーチャー全部の守備力 −500`);
+    for (const x of o.field.slice()) { x.def -= 500; if (x.def <= 0) removeCreature(g, opp(owner), x.uid); }
+  }
+  if (CARD[c.id].ab === 'revive' && !c.revived && !c.clone) {
     p.hand.push({ uid: c.uid, id: c.id, revived: true });
     log(g, `「${CARD[c.id].name}」はふっかつして手札にもどった`);
   }
@@ -89,7 +95,7 @@ function startTurn(g, isFirst) {
   const p = P(g, g.active);
   p.turns++;
   p.manaMax = Math.min(p.turns + (g.turnLimit === TURN_SHORT ? SHORT_MANA : 0), MANA_MAX);
-  p.mana = p.manaMax + (g.active !== g.first && p.turns === 1 ? 1 : 0) + (p.manaNext || 0); // 後攻の1ターン目だけマナ+1。呪文の「マナ＋」もここで足す
+  p.mana = p.manaMax + (g.active !== g.first && p.turns <= (g.turnLimit === TURN_SHORT ? 1 : 2) ? 1 : 0) + (p.manaNext || 0); // 後攻の1・2ターン目はマナ+1（先攻57%→54%、2026-12-02 sim。みじかい試合は1ターン目だけ：2ターン目もだと先攻39%）。呪文の「マナ＋」もここで足す
   p.manaNext = 0;
   for (const c of p.field) { c.tired = false; c.attacks = 0; }
   if (!isFirst) draw(g, g.active);
@@ -122,7 +128,7 @@ export function canPlay(g, pi, uid) {
   if (!h) return { ok: false, why: '' };
   const card = CARD[h.id];
   if (card.cost > p.mana) return { ok: false, why: `マナが足りない（あと${card.cost - p.mana}）` };
-  if (card.type === 'creature' && p.field.length >= FIELD_MAX) return { ok: false, why: '場がいっぱい' };
+  if ((card.type === 'creature' || card.fx === 'copy') && p.field.length >= FIELD_MAX) return { ok: false, why: '場がいっぱい' };
   if (card.target && validTargets(g, pi, card).length === 0) return { ok: false, why: card.target === 'oppCreature' ? '相手の場にクリーチャーがいない' : '自分の場にクリーチャーがいない' };
   if (card.fx === 'aim' && p.aim) return { ok: false, why: 'もう使っている' };
   return { ok: true };
@@ -144,6 +150,12 @@ export function attackTargets(g, pi, atkUid = null) {
   return (guards.length ? guards : f).map((c) => c.uid);
 }
 
+// 分身・コピー（たおされても ふっかつしない・手札にもどらない）
+function cloneOf(g, id, half) {
+  const c = CARD[id];
+  return { uid: g.uid++, id, atk: half ? r50(c.atk / 2) : c.atk, def: half ? r50(c.def / 2) : c.def, boost: 0, tired: false, bornTurn: g.turn, seal: null, revived: true, clone: true };
+}
+
 // ---------- 行動 ----------
 export function playCard(g, pi, uid, target = null) {
   const chk = canPlay(g, pi, uid);
@@ -161,6 +173,18 @@ export function playCard(g, pi, uid, target = null) {
     log(g, `${p.name}は「${card.name}」を出した`);
     if (card.ab === 'heal') { p.life += 500; log(g, `${p.name}のライフ＋500`); }
     if (card.ab === 'draw1') { draw(g, pi); log(g, `${p.name}はカードを1枚引いた`); }
+    if (card.ab === 'split' && p.field.length < FIELD_MAX) {
+      p.field.push(cloneOf(g, h.id, true));
+      log(g, `ぶんしん！「${card.name}」の分身が出た`);
+    }
+    if (card.ab === 'call' && p.field.length < FIELD_MAX) {
+      const k = p.deck.findIndex((x) => CARD[x.id].type === 'creature' && CARD[x.id].cost === 1);
+      if (k >= 0) {
+        const [x] = p.deck.splice(k, 1);
+        p.field.push({ uid: x.uid, id: x.id, atk: CARD[x.id].atk, def: CARD[x.id].def, boost: 0, tired: false, bornTurn: g.turn, seal: null, revived: false });
+        log(g, `なかまよび！「${CARD[x.id].name}」が来た`);
+      } else log(g, 'なかまよび…山札にマナ1のクリーチャーがいなかった');
+    }
     if (card.ab === 'entry') {
       const o = P(g, opp(pi)), s = shield(g, opp(pi), 400, true);
       o.life = Math.max(0, o.life - s.dmg);
@@ -261,8 +285,12 @@ function computeOutcome(g) {
   const out = { lines: [], fx: [] };
   if (d.kind === 'attack') {
     const a = findCreature(g, d.attacker).c;
-    const full = atkOf(a);
-    const master = CARD[a.id].ab === 'master';
+    const ab = CARD[a.id].ab;
+    // 【ぎゃくてん】自分のライフが相手より少ないと攻撃力2倍
+    const back = ab === 'comeback' && P(g, by).life < P(g, other).life;
+    const full = atkOf(a) * (back ? 2 : 1);
+    if (back) out.lines.push(`ぎゃくてん！攻撃力2倍`);
+    const master = ab === 'master';
     const t0 = d.target !== 'life' ? findCreature(g, d.target)?.c : null;
     // 【はねかえし】守る側が正解したら、その攻撃は0
     if (ok && t0 && CARD[t0.id].ab === 'reflect') {
@@ -272,9 +300,19 @@ function computeOutcome(g) {
     }
     // 攻撃側がまちがえたら攻撃力は半分（正解ならそのまま）
     const aOk = d.atkOk;
-    const atkP = aOk ? full : r50(master ? full * 3 / 4 : full / 2);
+    // 【いちかばちか】正解で2倍・まちがえたら0
+    const kake = ab === 'kake';
+    const atkP = kake ? (aOk ? full * 2 : 0) : aOk ? full : r50(master ? full * 3 / 4 : full / 2);
     out.atkFull = full; out.atkP = atkP;
-    out.lines.push(aOk ? `攻撃力 ${full}（そのまま）` : `攻撃力 ${full} → ${atkP}（${master ? '3/4' : '半分'}）`);
+    if (kake) out.lines.push(aOk ? `いちかばちか成功！攻撃力 ${full} → ${atkP}（2倍）` : `いちかばちか失敗…攻撃力 ${full} → 0`);
+    else out.lines.push(aOk ? `攻撃力 ${full}（そのまま）` : `攻撃力 ${full} → ${atkP}（${master ? '3/4' : '半分'}）`);
+    // 【まなび】守りで正解したら、ずっと攻守 +200
+    if (ok && t0 && CARD[t0.id].ab === 'study') { out.fx.push({ t: 'study', uid: t0.uid, n: 200 }); out.lines.push(`まなび！「${CARD[t0.id].name}」の攻撃力と守備力 ＋200`); }
+    // 【こおらせ】相手がまちがえたら、相手のいちばん強いクリーチャーは次のターン攻撃できない
+    if (!ok && ab === 'freeze') {
+      const foes = P(g, other).field.slice().sort((x, y) => atkOf(y) - atkOf(x));
+      if (foes.length) { out.fx.push({ t: 'seal', uid: foes[0].uid, mode: 'stop' }); out.lines.push(`こおらせ！「${CARD[foes[0].id].name}」は次のターン攻撃できない`); }
+    }
     // 【せいちょう】相手がまちがえたら、ずっと攻撃力 +300
     if (!ok && CARD[a.id].ab === 'grow') { out.fx.push({ t: 'grow', uid: a.uid, n: 300 }); out.lines.push(`せいちょう！「${CARD[a.id].name}」の攻撃力 ＋300`); }
     const dmgLine = (who, n) => { const s = shield(g, who, n, false); return `${P(g, who).name}に ${s.dmg} のダメージ` + (s.blocked ? `（バリアで −${s.blocked}）` : ''); };
@@ -382,6 +420,22 @@ function computeOutcome(g) {
       out.lines.push(`次のターン、マナ ＋${n}`);
       break;
     }
+    case 'teamUp': {
+      const n = r50(v);
+      for (const c of P(g, by).field) out.fx.push({ t: 'boost', uid: c.uid, n });
+      out.lines.push(P(g, by).field.length ? `自分のクリーチャー全部の攻撃力 ＋${n}（このターン）` : '自分の場にクリーチャーがいなかった');
+      break;
+    }
+    case 'copy':
+      out.fx.push({ t: 'copy', who: by, id: tgt.id, half: ok });
+      out.lines.push(ok ? `「${CARD[tgt.id].name}」の半分の強さのコピーが出た` : `「${CARD[tgt.id].name}」のコピーが出た！`);
+      break;
+    case 'allSeal': {
+      const foes = P(g, other).field;
+      for (const c of foes) out.fx.push({ t: 'seal', uid: c.uid, mode: ok ? 'half' : 'stop' });
+      out.lines.push(!foes.length ? '相手の場にクリーチャーがいなかった' : ok ? '相手のクリーチャー全部 次のターン攻撃力半分' : '相手のクリーチャー全部 次のターン攻撃できない');
+      break;
+    }
     case 'steal': {
       const n = r50(v);
       const s = shield(g, other, n, false);
@@ -406,7 +460,7 @@ function applyFx(g, fx) {
       if (f) { f.c.def -= e.n; if (f.c.def <= 0) removeCreature(g, f.owner, e.uid); }
     } else if (e.t === 'bounce') {
       const f = findCreature(g, e.uid);
-      if (f) { const p = P(g, f.owner); p.field = p.field.filter((x) => x.uid !== e.uid); p.hand.push({ uid: f.c.uid, id: f.c.id, revived: f.c.revived }); }
+      if (f) { const p = P(g, f.owner); p.field = p.field.filter((x) => x.uid !== e.uid); if (!f.c.clone) p.hand.push({ uid: f.c.uid, id: f.c.id, revived: f.c.revived }); }
     } else if (e.t === 'swap') {
       const f = findCreature(g, e.uid);
       if (f) { const a = f.c.atk; f.c.atk = Math.max(0, f.c.def) + e.n; f.c.def = a; }
@@ -424,6 +478,10 @@ function applyFx(g, fx) {
       P(g, e.who).life += e.n;
     } else if (e.t === 'draw') {
       for (let k = 0; k < e.n; k++) draw(g, e.who);
+    } else if (e.t === 'study') {
+      const f = findCreature(g, e.uid); if (f) { f.c.atk += e.n; f.c.def += e.n; }
+    } else if (e.t === 'copy') {
+      const p = P(g, e.who); if (p.field.length < FIELD_MAX) p.field.push(cloneOf(g, e.id, e.half));
     } else if (e.t === 'boost') {
       const f = findCreature(g, e.uid); if (f) f.c.boost += e.n;
     }

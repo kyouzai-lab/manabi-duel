@@ -12,8 +12,8 @@ export function setupCollect(deps) { D = deps; }
 
 // ---------- 試合のあと ----------
 // 勝敗が決まったら呼ぶ。もらえる枚数をためておく（パックを開ける前に閉じても消えない）
-export function earnPack({ win, correct }) {
-  const n = Col.packSize({ win, correct });
+export function earnPack({ win, correct, answered }) {
+  const n = Col.packSize({ win, correct, answered });
   col.pending.push(n);
   saveCol();
   return n;
