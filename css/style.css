@@ -167,7 +167,7 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 .hand .card { margin: 0 4px; transform: rotate(var(--r)) translateY(var(--y)); }
 .hand .card.up { transform: translateY(-26px); z-index: 5; }
 
-.hint { position: absolute; left: 50%; top: 440px; transform: translateX(-50%); background: #070b1ce6; border: 2px solid var(--hurt); color: #fff; padding: 8px 18px; border-radius: 99px; font-weight: 800; display: flex; gap: 14px; align-items: center; z-index: 20; }
+.hint { position: absolute; left: 50%; top: 483px; transform: translateX(-50%); background: #070b1ce6; border: 2px solid var(--hurt); color: #fff; padding: 8px 18px; border-radius: 99px; font-weight: 800; display: flex; gap: 14px; align-items: center; z-index: 20; }
 .hint .t { white-space: nowrap; text-align: center; }
 .hint small { display: block; font-size: 13px; color: var(--barrier); }
 .hint button { white-space: nowrap; }
