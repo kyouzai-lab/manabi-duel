@@ -35,7 +35,7 @@ for (let k = 0; k < N; k++) {
     const a = cpuNext(g, g.active);
     let ok;
     if (a.type === 'play') ok = playCard(g, g.active, a.uid, a.target);
-    else if (a.type === 'attack') ok = attack(g, g.active, a.uid, a.target);
+    else if (a.type === 'attack') ok = attack(g, g.active, a.uid, a.target, a.helpers);
     else ok = endTurn(g, g.active);
     if (!ok) throw new Error('できない行動: ' + JSON.stringify(a));
   }

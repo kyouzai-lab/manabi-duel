@@ -339,7 +339,7 @@ function applyAction(p, a) {
   let ok = false;
   switch (a.k) {
     case 'play': ok = G.playCard(g, p, a.u, a.t ?? null); break;
-    case 'atk': ok = G.attack(g, p, a.u, a.t); break;
+    case 'atk': ok = G.attack(g, p, a.u, a.t, a.x ? String(a.x).split(',').map(Number) : []); break; // x＝いっしょに攻撃のなかま（「3,5」の形。Firebase のきまりを変えずに送るため）
     case 'pick': ok = G.pickQuestion(g, p, a.i); break;
     case 'ans': ok = G.answer(g, p, a.x == null ? null : a.x); break;
     case 'end': ok = G.endTurn(g, p); break;
@@ -390,9 +390,10 @@ function fieldHTML(pi) {
     const cls = [];
     if (targets.has(c.uid)) cls.push('target');
     if (pi === ME && !ui.mode && G.canAttack(g, ME, c.uid)) cls.push('can');
+    if (pi === ME && canJoin(c.uid) && !ui.mode.with.includes(c.uid)) cls.push('can'); // いっしょに攻撃にさそえる
     if (c.tired) cls.push('tired');
-    if (ui.mode && ui.mode.uid === c.uid) cls.push('sel');
-    const tag = c.seal === 'stop' ? '封印' : c.seal === 'half' ? '半分' : (c.bornTurn === g.turn && pi === g.active && CARD[c.id].ab !== 'rush') ? 'ねむり' : '';
+    if (ui.mode && (ui.mode.uid === c.uid || ui.mode.with?.includes(c.uid))) cls.push('sel');
+    const tag = c.seal === 'stop' ? '封印' : c.seal === 'half' ? '半分' : (c.restTurn && g.turn <= c.restTurn && !(c.restTurn - 2 === g.turn && !c.tired)) ? 'やすみ' : (c.bornTurn === g.turn && pi === g.active && CARD[c.id].ab !== 'rush') ? 'ねむり' : '';
     return cardHTML(c.id, { mini: true, uid: c.uid, fc: c, cls: cls.join(' '), tag });
   });
   while (cells.length < G.FIELD_MAX) cells.push('<div class="slot"></div>');
@@ -400,9 +401,18 @@ function fieldHTML(pi) {
 }
 function targetSet() {
   if (!ui.mode || !g) return new Set();
-  if (ui.mode.kind === 'attack') return new Set(G.attackTargets(g, ME, ui.mode.uid));
+  if (ui.mode.kind === 'attack') {
+    // いっしょに攻撃：クリーチャーだけ（直接攻撃・とびこえ はなし）
+    if (ui.mode.with.length) return new Set(G.attackTargets(g, ME).filter((t) => t !== 'life'));
+    return new Set(G.attackTargets(g, ME, ui.mode.uid));
+  }
   const h = g.players[ME].hand.find((x) => x.uid === ui.mode.uid);
   return new Set(h ? G.validTargets(g, ME, CARD[h.id]) || [] : []);
+}
+// 攻撃のあいてをえらんでいる間、いっしょに攻撃にさそえるなかまか
+function canJoin(uid) {
+  return ui.mode?.kind === 'attack' && uid !== ui.mode.uid && g.players[OPP].field.length > 0 && G.canAttack(g, ME, uid)
+    && (ui.mode.with.includes(uid) || ui.mode.with.length < G.JOINT_MAX - 1);
 }
 function anythingToDo() {
   const p = g.players[ME];
@@ -432,7 +442,14 @@ function renderTable() {
   const hint = $('hint');
   if (ui.mode) {
     hint.hidden = false;
-    hint.innerHTML = `${ui.mode.kind === 'attack' ? '攻撃するあいてをタップ' : 'ねらうクリーチャーをタップ'}<button id="btn-cancel">やめる</button>`;
+    let text = 'ねらうクリーチャーをタップ';
+    if (ui.mode.kind === 'attack') {
+      const team = [ui.mode.uid, ...ui.mode.with].map((u) => G.findCreature(g, u).c);
+      const more = g.players[ME].field.some((c) => canJoin(c.uid) && !ui.mode.with.includes(c.uid));
+      if (team.length > 1) text = `${team.length}体でいっしょに攻撃！ 攻撃力の合計 ${team.reduce((n, c) => n + G.atkOf(c), 0)}　→　あいてをタップ<small>正解したときだけ成功・次のターンは休み</small>`;
+      else text = '攻撃するあいてをタップ' + (more ? '<small>なかまをタップすると いっしょに攻撃（攻撃力を合わせる）</small>' : '');
+    }
+    hint.innerHTML = `<span class="t">${text}</span><button id="btn-cancel">やめる</button>`;
   } else hint.hidden = true;
 }
 
@@ -459,8 +476,15 @@ $('s-game').addEventListener('click', (e) => {
   const uid = Number(el.dataset.uid);
   const where = el.parentElement.id;
   if (ui.mode) {
+    if (where === 'my-field' && canJoin(uid)) {
+      // なかまをタップ：いっしょに攻撃に入れる／はずす
+      const w = ui.mode.with;
+      ui.mode.with = w.includes(uid) ? w.filter((u) => u !== uid) : [...w, uid];
+      renderTable();
+      return;
+    }
     if (targetSet().has(uid)) {
-      if (ui.mode.kind === 'attack') doAttack(ui.mode.uid, uid);
+      if (ui.mode.kind === 'attack') doAttack(ui.mode.uid, uid, ui.mode.with);
       else doPlay(ui.mode.uid, uid);
     }
     return;
@@ -480,7 +504,7 @@ function openSheet(uid, where) {
     const f = G.findCreature(g, uid); id = f.c.id; fc = f.c;
     if (where === 'my-field') {
       if (G.canAttack(g, ME, uid)) btn = '<button class="btn gold big" data-do="attack">攻撃する</button>';
-      else if (g.active === ME) why = f.c.seal === 'stop' ? '封印されていて、このターンは攻撃できない' : f.c.tired ? 'このターンはもう攻撃した' : f.c.bornTurn === g.turn ? '出したターンは攻撃できない' : '';
+      else if (g.active === ME) why = f.c.seal === 'stop' ? '封印されていて、このターンは攻撃できない' : f.c.restTurn === g.turn ? 'いっしょに攻撃したので、このターンは休み' : f.c.tired ? 'このターンはもう攻撃した' : f.c.bornTurn === g.turn ? '出したターンは攻撃できない' : '';
     }
   }
   const c = CARD[id];
@@ -499,14 +523,14 @@ function openSheet(uid, where) {
     } else if (d === 'attack') {
       const ts = G.attackTargets(g, ME, uid);
       if (ts.length === 1 && ts[0] === 'life') doAttack(uid, 'life');
-      else { ui.mode = { kind: 'attack', uid }; renderTable(); }
+      else { ui.mode = { kind: 'attack', uid, with: [] }; renderTable(); }
     }
   };
 }
 function closeSheet() { $('sheet').hidden = true; }
 
 function doPlay(uid, target) { ui.mode = null; doAction(ME, { k: 'play', u: uid, t: target }); }
-function doAttack(uid, target) { ui.mode = null; doAction(ME, { k: 'atk', u: uid, t: target }); }
+function doAttack(uid, target, helpers = []) { ui.mode = null; doAction(ME, helpers.length ? { k: 'atk', u: uid, t: target, x: helpers.join(',') } : { k: 'atk', u: uid, t: target }); }
 
 // ライフ・場のクリーチャーの数（反映の前後をくらべて、数字と音を出す）
 const snap = () => ({ life: g.players.map((p) => p.life), field: g.players.map((p) => p.field.length) });
@@ -551,7 +575,7 @@ function cpuStep() {
   if (!g || mode !== 'cpu' || g.duel || g.active !== OPP || g.phase !== 'main') return;
   const a = cpuNext(g, OPP);
   if (a.type === 'play') doAction(OPP, { k: 'play', u: a.uid, t: a.target });
-  else if (a.type === 'attack') doAction(OPP, { k: 'atk', u: a.uid, t: a.target });
+  else if (a.type === 'attack') doAction(OPP, a.helpers?.length ? { k: 'atk', u: a.uid, t: a.target, x: a.helpers.join(',') } : { k: 'atk', u: a.uid, t: a.target });
   else doAction(OPP, { k: 'end' });
 }
 
@@ -587,14 +611,15 @@ function duelHead(d, view) {
   let left, msg;
   if (d.kind === 'attack') {
     const a = G.findCreature(g, d.attacker).c;
-    const P = G.atkOf(a);
+    const team = G.helpersOf(g, d);
+    const P = team.reduce((n, c) => n + G.atkOf(c), G.atkOf(a));
     const tc = d.target === 'life' ? null : G.findCreature(g, d.target).c;
     const tgt = tc ? cardHTML(tc.id, { mini: true, fc: tc }) : `<div class="vs">ライフ ${g.players[d.answerer].life}</div>`;
-    left = `${cardHTML(a.id, { mini: true, fc: a })}<div class="vs">→</div>${tgt}`;
+    left = `${cardHTML(a.id, { mini: true, fc: a })}${team.map((c) => cardHTML(c.id, { mini: true, fc: c, cls: 'helper' })).join('')}<div class="vs">→</div>${tgt}`;
     const half = (n) => Math.round(n / 100) * 50;
-    if (view === 'answerMe' && d.by === ME) msg = `あなたの攻撃！ 攻撃力 ${P}<small>まちがえると ${half(P)} に半分</small>`;
-    else if (view === 'answerMe') msg = `「${CARD[a.id].name}」攻撃力 ${P} の攻撃が来る！<small>${tc ? `まちがえると守備力 ${G.defOf(tc)} が ${half(G.defOf(tc))} に半分` : '正解すればダメージ半分'}</small>`;
-    else msg = `${d.by === ME ? 'あなた' : esc(by.name)}の攻撃<small>${SUBJECTS[d.s].name}の問題</small>`;
+    if (view === 'answerMe' && d.by === ME) msg = `${team.length ? `${team.length + 1}体でいっしょに攻撃！ 合計` : 'あなたの攻撃！ 攻撃力'} ${P}<small>${team.length ? '正解すれば成功・まちがえると失敗' : `まちがえると ${half(P)} に半分`}</small>`;
+    else if (view === 'answerMe') msg = `${team.length ? `${team.length + 1}体がいっしょに` : `「${CARD[a.id].name}」`}攻撃力 ${P} の攻撃が来る！<small>${tc ? `まちがえると守備力 ${G.defOf(tc)} が ${half(G.defOf(tc))} に半分` : '正解すればダメージ半分'}</small>`;
+    else msg = `${d.by === ME ? 'あなた' : esc(by.name)}の${team.length ? `いっしょに攻撃（合計 ${P}）` : '攻撃'}<small>${SUBJECTS[d.s].name}の問題</small>`;
   } else {
     const c = CARD[d.card];
     left = cardHTML(c.id, { mini: true });

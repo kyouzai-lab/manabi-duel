@@ -48,7 +48,18 @@ export function cpuNext(g, ci) {
     const beat = foes.find((f) => defOf(f) < mine);
     if (beat) return { type: 'attack', uid: c.uid, target: beat.uid };
   }
-  void foe;
+  // 2') 1体では勝てないとき：2〜3体でいっしょに攻撃（やさしいCPUは使わない）
+  if (lv.pick !== 'random' && foe.field.length) {
+    const able = me.field.filter((c) => canAttack(g, ci, c.uid)).sort((a, b) => atkOf(b) - atkOf(a));
+    const foes = attackTargets(g, ci).map((u) => findCreature(g, u).c).sort((a, b) => atkOf(b) - atkOf(a));
+    for (const n of [2, 3]) {
+      if (able.length < n) break;
+      const team = able.slice(0, n);
+      const sum = team.reduce((x, c) => x + atkOf(c), 0);
+      const beat = foes.find((f) => defOf(f) < sum);
+      if (beat) return { type: 'attack', uid: team[0].uid, target: beat.uid, helpers: team.slice(1).map((c) => c.uid) };
+    }
+  }
   return { type: 'end' };
 }
 

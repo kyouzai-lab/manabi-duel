@@ -138,7 +138,7 @@ export function canAttack(g, pi, uid) {
   const c = P(g, pi).field.find((x) => x.uid === uid);
   if (!c) return false;
   const max = CARD[c.id].ab === 'twice' ? 2 : 1;
-  return (c.attacks || 0) < max && (c.bornTurn !== g.turn || CARD[c.id].ab === 'rush') && c.seal !== 'stop';
+  return (c.attacks || 0) < max && (c.bornTurn !== g.turn || CARD[c.id].ab === 'rush') && c.seal !== 'stop' && c.restTurn !== g.turn;
 }
 // atkUid：攻撃するクリーチャー（【とびこえ】は まもりを無視できる）
 export function attackTargets(g, pi, atkUid = null) {
@@ -211,20 +211,40 @@ export function playCard(g, pi, uid, target = null) {
   return true;
 }
 
-export function attack(g, pi, atkUid, target) {
+// helpers：いっしょに攻撃するなかま（0〜2体）。いっしょに攻撃は
+//  ・相手のクリーチャー1体だけをねらえる（直接攻撃はできない・まもりは無視できない）
+//  ・攻撃力は合計。問題は最初にえらんだクリーチャーの教科で1問
+//  ・攻撃する側の特技は はたらかない。たおしても こえた分のライフは減らない
+//  ・いっしょに攻撃したクリーチャーは、次の自分のターンは休み（攻撃できない）
+//  ・攻撃する側が正解したときだけ成功。まちがえたら失敗（何も起きない。休みにはなる）
+//    （休みも失敗もなしだと 基本カードだけ対全部そろった が 42%→60% に。休みだけで 53%、両方で 50%、2026-12-08 sim）
+export const JOINT_MAX = 3;
+export function attack(g, pi, atkUid, target, helpers = []) {
   if (!canAttack(g, pi, atkUid)) return false;
-  if (!attackTargets(g, pi, atkUid).includes(target)) return false;
+  const hs = [...new Set((helpers || []).filter((u) => u !== atkUid))];
+  if (hs.length) {
+    if (hs.length > JOINT_MAX - 1 || target === 'life' || hs.some((u) => !canAttack(g, pi, u))) return false;
+    if (!attackTargets(g, pi).includes(target)) return false;
+  } else if (!attackTargets(g, pi, atkUid).includes(target)) return false;
   const p = P(g, pi);
   const c = p.field.find((x) => x.uid === atkUid);
   const card = CARD[c.id];
-  c.attacks = (c.attacks || 0) + 1;
-  c.tired = c.attacks >= (card.ab === 'twice' ? 2 : 1);
-  let n = card.ab === 'pick4' ? 4 : card.ab === 'master' ? 5 : 3;
+  const team = [c, ...hs.map((u) => p.field.find((x) => x.uid === u))];
+  for (const x of team) {
+    if (hs.length) x.restTurn = g.turn + 2;
+    x.attacks = (x.attacks || 0) + 1;
+    x.tired = x.attacks >= (CARD[x.id].ab === 'twice' ? 2 : 1);
+  }
+  let n = hs.length ? 3 : card.ab === 'pick4' ? 4 : card.ab === 'master' ? 5 : 3;
   if (p.aim) { n = Math.max(n, p.aim); p.aim = 0; }
-  g.duel = { kind: 'attack', by: pi, answerer: opp(pi), step: 'pick', choices: takeQuestions(g, card.s, n), attacker: atkUid, target, s: card.s, ans: {} };
+  g.duel = { kind: 'attack', by: pi, answerer: opp(pi), step: 'pick', choices: takeQuestions(g, card.s, n), attacker: atkUid, helpers: hs, target, s: card.s, ans: {} };
   const tName = target === 'life' ? '直接攻撃' : `「${CARD[findCreature(g, target).c.id].name}」`;
-  log(g, `${p.name}の「${card.name}」が${tName}！`);
+  log(g, hs.length ? `${p.name}の${team.map((x) => `「${CARD[x.id].name}」`).join('')}が いっしょに${tName}を攻撃！` : `${p.name}の「${card.name}」が${tName}！`);
   return true;
+}
+// いっしょに攻撃するなかま（いなくなったものは数えない）
+export function helpersOf(g, d) {
+  return (d.helpers || []).map((u) => findCreature(g, u)?.c).filter(Boolean);
 }
 
 export function pickQuestion(g, pi, index) {
@@ -285,11 +305,14 @@ function computeOutcome(g) {
   const out = { lines: [], fx: [] };
   if (d.kind === 'attack') {
     const a = findCreature(g, d.attacker).c;
-    const ab = CARD[a.id].ab;
+    const team = helpersOf(g, d);
+    const joint = team.length > 0;
+    const ab = joint ? null : CARD[a.id].ab; // いっしょに攻撃は 攻撃する側の特技なし
     // 【ぎゃくてん】自分のライフが相手より少ないと攻撃力2倍
     const back = ab === 'comeback' && P(g, by).life < P(g, other).life;
-    const full = atkOf(a) * (back ? 2 : 1);
+    const full = joint ? team.reduce((n, x) => n + atkOf(x), atkOf(a)) : atkOf(a) * (back ? 2 : 1);
     if (back) out.lines.push(`ぎゃくてん！攻撃力2倍`);
+    if (joint) out.lines.push(`${team.length + 1}体でいっしょに攻撃！ 攻撃力の合計 ${full}`);
     const master = ab === 'master';
     const t0 = d.target !== 'life' ? findCreature(g, d.target)?.c : null;
     // 【はねかえし】守る側が正解したら、その攻撃は0
@@ -302,6 +325,12 @@ function computeOutcome(g) {
     const aOk = d.atkOk;
     // 【いちかばちか】正解で2倍・まちがえたら0
     const kake = ab === 'kake';
+    // いっしょに攻撃：攻撃する側がまちがえたら失敗（何も起きない）
+    if (joint && !aOk) {
+      out.atkFull = full; out.atkP = 0;
+      out.lines.push('まちがえたので、いっしょに攻撃は失敗…（何も起きない）');
+      return out;
+    }
     const atkP = kake ? (aOk ? full * 2 : 0) : aOk ? full : r50(master ? full * 3 / 4 : full / 2);
     out.atkFull = full; out.atkP = atkP;
     if (kake) out.lines.push(aOk ? `いちかばちか成功！攻撃力 ${full} → ${atkP}（2倍）` : `いちかばちか失敗…攻撃力 ${full} → 0`);
@@ -314,7 +343,7 @@ function computeOutcome(g) {
       if (foes.length) { out.fx.push({ t: 'seal', uid: foes[0].uid, mode: 'stop' }); out.lines.push(`こおらせ！「${CARD[foes[0].id].name}」は次のターン攻撃できない`); }
     }
     // 【せいちょう】相手がまちがえたら、ずっと攻撃力 +300
-    if (!ok && CARD[a.id].ab === 'grow') { out.fx.push({ t: 'grow', uid: a.uid, n: 300 }); out.lines.push(`せいちょう！「${CARD[a.id].name}」の攻撃力 ＋300`); }
+    if (!ok && ab === 'grow') { out.fx.push({ t: 'grow', uid: a.uid, n: 300 }); out.lines.push(`せいちょう！「${CARD[a.id].name}」の攻撃力 ＋300`); }
     const dmgLine = (who, n) => { const s = shield(g, who, n, false); return `${P(g, who).name}に ${s.dmg} のダメージ` + (s.blocked ? `（バリアで −${s.blocked}）` : ''); };
     if (d.target === 'life') {
       // 直接攻撃：守る側が正解したらダメージ半分
@@ -334,8 +363,8 @@ function computeOutcome(g) {
         out.fx.push({ t: 'kill', uid: t.uid });
         out.lines.push(`攻撃 ${atkP} 対 守備 ${defP}：「${CARD[t.id].name}」をたおした！`);
         // 守備力をこえた分は、相手のライフも減る
-        out.fx.push({ t: 'dmg', who: other, n: atkP - defP }); out.lines.push(dmgLine(other, atkP - defP));
-        if (CARD[a.id].ab === 'drawOnWin') { out.fx.push({ t: 'draw', who: by, n: 1 }); out.lines.push('カードを1枚引く'); }
+        if (!joint) { out.fx.push({ t: 'dmg', who: other, n: atkP - defP }); out.lines.push(dmgLine(other, atkP - defP)); }
+        if (ab === 'drawOnWin') { out.fx.push({ t: 'draw', who: by, n: 1 }); out.lines.push('カードを1枚引く'); }
       } else if (atkP < defP) {
         out.fx.push({ t: 'dmg', who: by, n: defP - atkP });
         out.lines.push(`攻撃 ${atkP} 対 守備 ${defP}：はね返された！`, dmgLine(by, defP - atkP));

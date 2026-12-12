@@ -168,6 +168,9 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 .hand .card.up { transform: translateY(-26px); z-index: 5; }
 
 .hint { position: absolute; left: 50%; top: 440px; transform: translateX(-50%); background: #070b1ce6; border: 2px solid var(--hurt); color: #fff; padding: 8px 18px; border-radius: 99px; font-weight: 800; display: flex; gap: 14px; align-items: center; z-index: 20; }
+.hint .t { white-space: nowrap; text-align: center; }
+.hint small { display: block; font-size: 13px; color: var(--barrier); }
+.hint button { white-space: nowrap; }
 .hint button { border: 0; background: #ffffff22; border-radius: 99px; padding: 4px 14px; font-weight: 800; }
 
 /* カードを大きく見る */
@@ -190,6 +193,7 @@ input { font: inherit; -webkit-user-select: text; user-select: text; }
 @keyframes fadein { from { opacity: 0; } }
 .duel .head { position: absolute; left: 36px; right: 36px; top: 18px; height: 112px; display: flex; align-items: center; gap: 22px; }
 .duel .head .card { --w: 76px; }
+.duel .head .card.helper { margin-left: -46px; } /* いっしょに攻撃のなかまは重ねて出す */
 .duel .head .vs { font-size: 30px; font-weight: 900; color: var(--gold2); }
 .duel .head .msg { font-size: 24px; font-weight: 800; line-height: 1.35; }
 .duel .head .msg small { display: block; font-size: 17px; color: var(--barrier); font-weight: 800; }
