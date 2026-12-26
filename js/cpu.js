@@ -3,6 +3,8 @@ import { CARD } from './cards.js';
 import { showAnswer } from './judge.js';
 import { canPlay, canAttack, attackTargets, validTargets, findCreature, atkOf, defOf, opp } from './game.js';
 
+const isEvo = (c) => c.ab === 'evo' || c.ab === 'evo2';
+
 // CPUの強さ。rate＝問題に正解する確率、pick＝問題のえらび方、miss＝攻撃できるのにうっかり見のがす確率
 export const CPU_LEVELS = {
   easy: { name: 'やさしい', rate: 0.3, pick: 'random', miss: 0.3 },
@@ -21,12 +23,16 @@ export function cpuNext(g, ci) {
   const playable = me.hand
     .filter((h) => canPlay(g, ci, h.uid).ok)
     .map((h) => ({ h, c: CARD[h.id] }))
-    .filter(({ c }) => worthPlaying(g, ci, c))
+    .filter(({ c }) => c.fx !== 'fuse' && worthPlaying(g, ci, c)) // ゆうごうは攻撃のあとで（下の 3）
     .sort((a, b) => b.c.cost - a.c.cost);
   if (playable.length) {
     const { h, c } = playable[0];
     let target = null;
-    if (c.target) {
+    if (c.target === 'evoBase') {
+      // しんか：いちばん弱いクリーチャーに重ねる（まだ攻撃していないものを先に）
+      const ts = validTargets(g, ci, c).map((u) => findCreature(g, u).c).sort((a, b) => (a.attacks || 0) - (b.attacks || 0) || atkOf(a) - atkOf(b));
+      target = ts[0].uid;
+    } else if (c.target) {
       const ts = validTargets(g, ci, c).map((u) => findCreature(g, u).c);
       if (c.fx === 'defUp') ts.sort((a, b) => defOf(a) - defOf(b));
       else if (c.fx === 'swap') ts.sort((a, b) => (defOf(b) - atkOf(b)) - (defOf(a) - atkOf(a))); // 守備のほうが大きいものを攻撃むきに
@@ -37,16 +43,20 @@ export function cpuNext(g, ci) {
   }
 
   // 2) 攻撃：勝てる相手か、直接攻撃
-  for (const c of me.field) {
+  // 相手がわなをふせていたら、弱いものから攻撃する（やさしいCPUは気にしない）
+  const order = foe.trap && lv.pick !== 'random' ? me.field.slice().sort((a, b) => atkOf(a) - atkOf(b)) : me.field;
+  for (const c of order) {
     if (!canAttack(g, ci, c.uid)) continue;
     if (lv.miss && Math.random() < lv.miss) continue; // やさしい：ときどき見のがす
     const ts = attackTargets(g, ci, c.uid);
-    if (ts[0] === 'life') return { type: 'attack', uid: c.uid, target: 'life' };
+    if (ts.includes('life')) return { type: 'attack', uid: c.uid, target: 'life' }; // 【すりぬけ】は いつも直接
     // 守備力より攻撃力が大きい相手のうち、いちばん強いもの
     const mine = atkOf(c);
     const foes = ts.map((u) => findCreature(g, u).c).sort((a, b) => atkOf(b) - atkOf(a));
     const beat = foes.find((f) => defOf(f) < mine);
     if (beat) return { type: 'attack', uid: c.uid, target: beat.uid };
+    // 【あいうち】勝てない相手のうち、いちばん強いものに ぶつける
+    if (CARD[c.id].ab === 'slayer' && foes.length && atkOf(foes[0]) >= 1500) return { type: 'attack', uid: c.uid, target: foes[0].uid };
   }
   // 2') 1体では勝てないとき：2〜3体でいっしょに攻撃（やさしいCPUは使わない）
   if (lv.pick !== 'random' && foe.field.length) {
@@ -60,12 +70,20 @@ export function cpuNext(g, ci) {
       if (beat) return { type: 'attack', uid: team[0].uid, target: beat.uid, helpers: team.slice(1).map((c) => c.uid) };
     }
   }
+  // 3) ゆうごう：攻撃が終わってから。相手にたおせない強いクリーチャーがいるか、場が4体以上のとき、弱い2体を合体
+  const fuse = me.hand.find((h) => CARD[h.id].fx === 'fuse' && canPlay(g, ci, h.uid).ok);
+  if (fuse && lv.pick !== 'random') {
+    const mine = me.field.slice().sort((a, b) => atkOf(a) - atkOf(b));
+    const top = Math.max(...mine.map(atkOf));
+    const wall = foe.field.some((f) => defOf(f) >= top);
+    if (mine.length >= 4 || (wall && mine.length >= 2)) return { type: 'play', uid: fuse.uid, target: mine[0].uid, target2: mine[1].uid };
+  }
   return { type: 'end' };
 }
 
 function worthPlaying(g, ci, c) {
   const me = g.players[ci];
-  if (c.type === 'creature') return true;
+  if (c.type === 'creature') return !isEvo(c) || validTargets(g, ci, c).some((u) => atkOf(findCreature(g, u).c) < c.atk); // しんか：自分より弱いものがいるとき
   switch (c.fx) {
     case 'heal': return me.life <= (g.lifeMax || 4000) * 0.75;
     case 'barrier': return !me.barrier;
@@ -74,6 +92,7 @@ function worthPlaying(g, ci, c) {
     case 'swap': return me.field.some((x) => defOf(x) > atkOf(x) + 300);
     case 'allWeak': case 'allSeal': return g.players[opp(ci)].field.length >= 1;
     case 'teamUp': return me.field.filter((x) => canAttack(g, ci, x.uid)).length >= 2;
+    case 'field': return !(g.field && g.field.by === ci) && me.field.some((x) => CARD[x.id].s === c.s || CARD[x.id].s2 === c.s);
     default: return true;
   }
 }

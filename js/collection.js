@@ -15,23 +15,24 @@ const KEY = 'manabiDuel.collection';
 const BASE_CREATURES = 10;
 const BASE_SPELLS = { 算: ['sas1', 'sas5'], 社: ['shs5', 'shs1'], 理: ['ris2', 'ris6'], 国: ['kos4', 'kos1'] };
 const num = (id) => Number(id.slice(3));
-// クリーチャー：c1〜c10 基本・c13 c14 c20 c28 スーパーレア・c21 ウルトラレア・ほかはレア
+// クリーチャー：c1〜c10 基本・c13 c14 c20 c28 c34 スーパーレア・c21 ウルトラレア・ほかはレア。ゆうごう体は F（パックには入らない）
 export function rarity(id) {
   const c = CARD[id];
+  if (c.fusion) return 'F';
   if (c.type === 'creature') {
     const n = num(id);
-    return n <= BASE_CREATURES ? 'N' : n === 21 ? 'UR' : (n === 13 || n === 14 || n === 20 || n === 28) ? 'SR' : 'R';
+    return n <= BASE_CREATURES ? 'N' : n === 21 ? 'UR' : (n === 13 || n === 14 || n === 20 || n === 28 || n === 34) ? 'SR' : 'R';
   }
   return BASE_SPELLS[c.s].includes(id) ? 'N' : 'R';
 }
-export const RARITY_NAME = { N: '基本', R: 'レア', SR: 'スーパーレア', UR: 'ウルトラレア' };
+export const RARITY_NAME = { N: '基本', R: 'レア', SR: 'スーパーレア', UR: 'ウルトラレア', F: 'ゆうごう' };
 export const maxCopy = (id) => (rarity(id) === 'UR' ? 1 : MAX_COPY);
 export const kakeraCost = (id) => (rarity(id) === 'UR' ? UR_KAKERA : KAKERA_COST);
 export const BASE_IDS = CARDS.filter((c) => rarity(c.id) === 'N').map((c) => c.id);
 
 // ---------- 保存 ----------
 export function fresh() {
-  return { v: 1, own: Object.fromEntries(BASE_IDS.map((id) => [id, MAX_COPY])), kakera: 0, pending: [], packs: 0, decks: {}, fresh: {} };
+  return { v: 1, own: Object.fromEntries(BASE_IDS.map((id) => [id, MAX_COPY])), kakera: 0, pending: [], packs: 0, decks: {}, fresh: {}, fused: {} };
 }
 export function load() {
   try {
@@ -54,6 +55,9 @@ export function save(col) {
 
 export const owned = (col, id) => Math.min(maxCopy(id), col.own[id] || 0);
 export const kinds = (col) => CARDS.filter((c) => owned(col, c.id) > 0).length;
+// ゆうごう体：試合で1回でも作ると ずかんにのる（デッキには入らない）
+export const hasFused = (col, id) => !!(col.fused && col.fused[id]);
+export function markFused(col, id) { if (!CARD[id]?.fusion || hasFused(col, id)) return false; (col.fused ||= {})[id] = 1; return true; }
 
 // ---------- パック ----------
 // 試合が終わったときにもらえる枚数：基本3枚、勝つと＋1、答えた問題の7割以上正解で＋1（2026-12-02 に「5問正解」から変更）

@@ -1,5 +1,5 @@
 // カード集めの画面：パックを開ける・デッキをくむ・図鑑（ずかん）
-import { CARDS, CARD, SUBJECTS, orbHTML } from './cards.js';
+import { CARDS, CARD, SUBJECTS, FUSIONS, orbHTML } from './cards.js';
 import * as Col from './collection.js';
 import { sfx } from './sound.js';
 
@@ -19,6 +19,9 @@ export function earnPack({ win, correct, answered }) {
   return n;
 }
 export const pendingCount = () => col.pending.length;
+// ゆうごう体：試合で作ると ずかんにのる
+export const hasFused = (id) => Col.hasFused(col, id);
+export function noteFused(id) { if (!Col.markFused(col, id)) return false; saveCol(); return true; }
 
 // ---------- パック ----------
 let packBack = null;
@@ -278,23 +281,23 @@ export function openZukan(back) {
   renderZukan();
 }
 function renderZukan() {
-  const list = CARDS.filter((c) => c.s === zk.s);
+  const fus = zk.s === 'F'; // ゆうごう体のページ
+  const list = fus ? FUSIONS : CARDS.filter((c) => c.s === zk.s);
   const can = col.kakera >= Col.KAKERA_COST;
-  const per = CARDS.filter((c) => c.s === zk.s).length;
   $('s-zukan').innerHTML = `<div class="dk-top">
       <h2>ずかん</h2>
-      <div class="dk-subj">${Object.entries(SUBJECTS).map(([k, s]) => `<button class="pill zk-s ${zk.s === k ? 'on' : ''}" data-s="${k}" style="--c:${s.color}">${s.name} ${CARDS.filter((c) => c.s === k && Col.owned(col, c.id) > 0).length}/${per}</button>`).join('')}</div>
+      <div class="dk-subj">${Object.entries(SUBJECTS).map(([k, s]) => `<button class="pill zk-s ${zk.s === k ? 'on' : ''}" data-s="${k}" style="--c:${s.color}">${s.name} ${CARDS.filter((c) => c.s === k && Col.owned(col, c.id) > 0).length}/${CARDS.filter((c) => c.s === k).length}</button>`).join('')}<button class="pill zk-s ${fus ? 'on' : ''}" data-s="F" style="--c:#8f7bd8">ゆうごう ${FUSIONS.filter((c) => Col.hasFused(col, c.id)).length}/${FUSIONS.length}</button></div>
       <div class="dk-count"><small>あつめた数</small> <b>${Col.kinds(col)}</b>/${CARDS.length}</div>
       <div class="zk-kk ${can ? 'can' : ''}">かけら <b>${col.kakera}</b>/${Col.KAKERA_COST}</div>
       ${col.pending.length ? `<button class="btn gold" id="zk-pack">🎁 パック ×${col.pending.length}</button>` : ''}
       <button class="btn ghost" id="zk-back">もどる</button></div>
-    <div class="dk-info">${can ? '<b class="zk-hint">かけらが10こ！ ほしいカードをタップして交換</b>' : 'かけら10こで好きなカード1枚と交換（ウルトラレアは30こ）'}</div>
+    <div class="dk-info">${fus ? '「ゆうごう」の呪文で2体を合体させると、できた ゆうごう体がここにのる（デッキには入らない）' : can ? '<b class="zk-hint">かけらが10こ！ ほしいカードをタップして交換</b>' : 'かけら10こで好きなカード1枚と交換（ウルトラレアは30こ）'}</div>
     <div class="dk-grid zk">${list.map((c) => {
-    const own = Col.owned(col, c.id), r = Col.rarity(c.id);
+    const own = fus ? (Col.hasFused(col, c.id) ? 1 : 0) : Col.owned(col, c.id), r = Col.rarity(c.id);
     const face = own ? D.cardHTML(c.id, { w: 120, mini: true })
-      : `<div class="card mini locked" style="--w:120px;--c:${SUBJECTS[c.s].color}"><div class="in"></div><div class="cost">${c.cost}</div><div class="lk">？</div></div>`;
-    return `<button class="dk-c zk-c ${own ? '' : 'no'} ${Col.canExchange(col, c.id) ? 'swap' : ''}" data-id="${c.id}">${face}
-      <span class="pk-rar ${r}">${Col.RARITY_NAME[r]}</span><span class="dk-own">${own ? `${own}枚` : 'まだ'}</span></button>`;
+      : `<div class="card mini locked" style="--w:120px;--c:${SUBJECTS[c.s].color}"><div class="in"></div><div class="cost">${fus ? '合' : c.cost}</div><div class="lk">？</div></div>`;
+    return `<button class="dk-c zk-c ${own ? '' : 'no'} ${!fus && Col.canExchange(col, c.id) ? 'swap' : ''}" data-id="${c.id}">${face}
+      <span class="pk-rar ${r}">${fus ? c.s + (c.s2 ? '×' + c.s2 : '×' + c.s) : Col.RARITY_NAME[r]}</span><span class="dk-own">${own ? (fus ? 'できた' : `${own}枚`) : 'まだ'}</span></button>`;
   }).join('')}</div>
     <div class="modal" id="zk-big" hidden></div>`;
 }
@@ -307,8 +310,8 @@ function zukanClick(e) {
   if (t.closest('#zk-big')) { $('zk-big').hidden = true; return; }
   const c = t.closest('.zk-c');
   if (!c) return;
-  const id = c.dataset.id, own = Col.owned(col, id);
-  if (Col.canExchange(col, id) && confirm(`かけら${Col.kakeraCost(id)}こで「${own ? CARD[id].name : 'このカード'}」を1枚もらいますか？`)) {
+  const id = c.dataset.id, own = CARD[id].fusion ? (Col.hasFused(col, id) ? 1 : 0) : Col.owned(col, id);
+  if (!CARD[id].fusion && Col.canExchange(col, id) && confirm(`かけら${Col.kakeraCost(id)}こで「${own ? CARD[id].name : 'このカード'}」を1枚もらいますか？`)) {
     Col.exchange(col, id); saveCol(); sfx.newCard(); renderZukan(); return;
   }
   if (!own) return;

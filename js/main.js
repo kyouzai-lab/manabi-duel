@@ -1,6 +1,6 @@
 // 画面。練習モード（CPU）とオンライン（ともだち）で同じ机・対決の画面を使う。
 // ちがうのは「行動の届け方」だけ：練習はその場で反映、オンラインは記録（log）に書いて2台で同じ順に反映する。
-import { CARD, SUBJECTS, cardText, cardShort, orbHTML, EMBLEM } from './cards.js';
+import { CARD, SUBJECTS, cardText, cardShort, orbHTML, EMBLEM, subjectsOf } from './cards.js';
 import * as G from './game.js';
 import { cpuNext, cpuPick, cpuAnswer, CPU_LEVELS, setCpuLevel } from './cpu.js';
 import { showAnswer, answerHint } from './judge.js';
@@ -72,21 +72,26 @@ const oppName = () => (g ? g.players[OPP].name : '相手');
 
 // ---------- カード ----------
 function cardHTML(id, o = {}) {
-  const c = CARD[id], s = SUBJECTS[c.s];
-  const style = `--c:${s.color};--cl:${s.light};${o.w ? `--w:${o.w}px;` : ''}${o.style || ''}`;
+  const c = CARD[id], s = SUBJECTS[c.s], s2 = c.s2 ? SUBJECTS[c.s2] : null;
+  const style = `--c:${s.color};--cl:${s.light};${s2 ? `--c2:${s2.color};` : ''}${o.w ? `--w:${o.w}px;` : ''}${o.style || ''}`;
+  const sp = c.trap ? 'わな' : c.fx === 'field' ? 'フィールド' : '呪文';
   let st;
-  if (c.type === 'creature') {
+  if (c.fusion && !o.fc) {
+    st = '<div class="st spell"><span><i>攻守</i>材料2体の合計</span></div>'; // ゆうごう体：場に出るまで数字は決まらない
+  } else if (c.type === 'creature') {
     const a = o.fc ? G.atkOf(o.fc) : c.atk, d = o.fc ? G.defOf(o.fc) : c.def;
-    const cl = (v, base) => (v > base ? 'up' : v < base ? 'down' : '');
+    const cl = (v, base) => (c.fusion ? '' : v > base ? 'up' : v < base ? 'down' : '');
     st = `<div class="st"><span class="${cl(a, c.atk)}"><i>攻</i>${a}</span><span class="${cl(d, c.def)}"><i>守</i>${d}</span></div>`;
   } else {
-    st = `<div class="st spell"><span><i>呪文</i>${c.ask === 'opp' ? '相手が答える' : c.ask === 'self' ? '自分が答える' : '問題なし'}</span></div>`;
+    st = `<div class="st spell"><span><i>${sp}</i>${c.trap ? 'ふせておく' : c.ask === 'opp' ? '相手が答える' : c.ask === 'self' ? '自分が答える' : '問題なし'}</span></div>`;
   }
   const short = cardShort(c);
-  const art = c.art ? `<img src="${c.art}" alt="">` : `<span class="emo">${c.emoji}</span>`;
-  const kind = c.type === 'creature' ? `クリーチャー／${c.tribe}` : `呪文／${s.name}`;
-  return `<div class="card ${o.mini ? 'mini' : ''} ${c.type} ${rarity(id) === 'SR' ? 'kira' : rarity(id) === 'UR' ? 'kira ur' : ''} ${o.cls || ''}" ${o.uid ? `data-uid="${o.uid}"` : ''} style="${style}">
-    <div class="in"></div><div class="orb">${c.s}</div><div class="nm">${c.name}</div><div class="cost">${c.cost}</div>
+  // 絵がまだないカードは、教科の紋章を出しておく
+  const art = c.art ? `<img src="${c.art}" alt="">` : `<span class="noart">${subjectsOf(c).map((k) => `<i style="background-image:url(assets/emblem/${EMBLEM[k]}.jpg)"></i>`).join('')}</span>`;
+  const kind = c.type === 'creature' ? `クリーチャー／${c.tribe}` : `${sp}／${s.name}`;
+  const rar = rarity(id);
+  return `<div class="card ${o.mini ? 'mini' : ''} ${c.type} ${rar === 'SR' ? 'kira' : rar === 'UR' ? 'kira ur' : rar === 'F' ? 'kira fusion' : ''} ${o.cls || ''}" ${o.uid ? `data-uid="${o.uid}"` : ''} style="${style}">
+    <div class="in"></div><div class="orb ${s2 ? 'two' : ''}">${c.s}${c.s2 || ''}</div><div class="nm${c.name.length > 11 ? ' long' : ''}" style="--nl:${c.name.length}">${c.name}</div><div class="cost">${c.fusion ? '合' : c.cost}</div>
     <div class="art">${art}</div><div class="kind">${kind}</div>${short ? `<div class="ab">${short}</div>` : ''}<div class="txt">${cardText(c)}</div>
     ${o.tag ? `<div class="tag">${o.tag}</div>` : ''}${st}</div>`;
 }
@@ -301,7 +306,7 @@ function startOnlineGame(room) {
 function memberDeck(m) {
   const ids = String(m.deck || '').split(',').filter(Boolean);
   const subj = String(m.subjects || '').split('');
-  return ids.length === 30 && ids.every((id) => CARD[id] && subj.includes(CARD[id].s)) ? ids : null;
+  return ids.length === 30 && ids.every((id) => CARD[id] && !CARD[id].fusion && subj.includes(CARD[id].s)) ? ids : null;
 }
 
 // 記録に書かれた行動を、番号順に反映する（自分の行動もここで反映）
@@ -338,7 +343,7 @@ function applyAction(p, a) {
   const card = a.k === 'play' ? CARD[g.players[p].hand.find((h) => h.uid === a.u)?.id] : null;
   let ok = false;
   switch (a.k) {
-    case 'play': ok = G.playCard(g, p, a.u, a.t ?? null); break;
+    case 'play': ok = G.playCard(g, p, a.u, a.t ?? null, card?.target === 'fuse' && a.x != null ? Number(a.x) : null); break; // x＝ゆうごうの2体目
     case 'atk': ok = G.attack(g, p, a.u, a.t, a.x ? String(a.x).split(',').map(Number) : []); break; // x＝いっしょに攻撃のなかま（「3,5」の形。Firebase のきまりを変えずに送るため）
     case 'pick': ok = G.pickQuestion(g, p, a.i); break;
     case 'ans': ok = G.answer(g, p, a.x == null ? null : a.x); break;
@@ -383,6 +388,19 @@ function lifebox(p, id, target) {
   return `<div class="lifebox ${target ? 'target' : ''}" id="${id}"><span class="lb">ライフ</span><div class="bar"><i style="--p:${pct}%"></i></div><span class="num">${p.life}</span>
     ${p.barrier ? `<span class="shield">🛡${p.barrier >= 1 ? '0に' : '半分'}</span>` : ''}</div>`;
 }
+// わな・フィールドのしるし（自分のわな と フィールドは、タップで中身が見られる。相手のわなは中身が見えない）
+function trapTag(pi) {
+  const t = g.players[pi].trap;
+  if (!t) return '';
+  return pi === ME ? `<button class="traptag mine" data-see="${t.id}"><i></i>わな</button>` : '<span class="traptag"><i></i>わな</span>';
+}
+function fieldTag(pi) {
+  const f = g.field;
+  if (!f || f.by !== pi) return '';
+  return `<button class="fieldtag" data-see="${f.id}" style="--c:${SUBJECTS[f.s].color}"><i></i>${SUBJECTS[f.s].name}のフィールド ＋${f.n}</button>`;
+}
+// いま えらんでいる手札のカード（ねらいを えらんでいる間）
+const modeCard = () => (ui.mode?.kind === 'spell' ? CARD[g.players[ME].hand.find((x) => x.uid === ui.mode.uid)?.id] : null);
 function fieldHTML(pi) {
   const p = g.players[pi];
   const targets = targetSet();
@@ -392,7 +410,7 @@ function fieldHTML(pi) {
     if (pi === ME && !ui.mode && G.canAttack(g, ME, c.uid)) cls.push('can');
     if (pi === ME && canJoin(c.uid) && !ui.mode.with.includes(c.uid)) cls.push('can'); // いっしょに攻撃にさそえる
     if (c.tired) cls.push('tired');
-    if (ui.mode && (ui.mode.uid === c.uid || ui.mode.with?.includes(c.uid))) cls.push('sel');
+    if (ui.mode && (ui.mode.uid === c.uid || ui.mode.with?.includes(c.uid) || ui.mode.first === c.uid)) cls.push('sel');
     const tag = c.seal === 'stop' ? '封印' : c.seal === 'half' ? '半分' : (c.restTurn && g.turn <= c.restTurn && !(c.restTurn - 2 === g.turn && !c.tired)) ? 'やすみ' : (c.bornTurn === g.turn && pi === g.active && CARD[c.id].ab !== 'rush') ? 'ねむり' : '';
     return cardHTML(c.id, { mini: true, uid: c.uid, fc: c, cls: cls.join(' '), tag });
   });
@@ -424,14 +442,19 @@ function renderTable() {
   const targets = targetSet();
   const myTurn = g.active === ME && g.phase === 'main';
   $('opp-bar').innerHTML = `${whoHTML(op, esc(op.name))}${lifebox(op, 'opp-life', targets.has('life'))}${mana(op)}
-    <span class="cnt">手札 ${op.hand.length}　山札 ${op.deck.length}</span>`;
+    <span class="cnt">手札 ${op.hand.length}　山札 ${op.deck.length}</span>${trapTag(OPP)}${fieldTag(OPP)}`;
   $('opp-field').innerHTML = fieldHTML(OPP);
+  for (const [el, pi] of [[$('opp-field'), OPP], [$('my-field'), ME]]) {
+    const on = !!g.field && g.field.by === pi;
+    el.classList.toggle('fld', on);
+    if (on) el.style.setProperty('--fc', SUBJECTS[g.field.s].color);
+  }
   $('band').innerHTML = `<button class="quit" id="btn-quit" title="やめる">✕</button>${soundBtn()}<span class="turn ${myTurn ? 'me' : ''}">${g.phase === 'over' ? 'しゅうりょう' : myTurn ? 'あなたの番' : `${esc(op.name)}の番`}</span>
     <div class="medal"><b>${g.turn}</b><small>/ ${g.turnLimit}</small></div>
     ${myTurn && !ui.mode && guideOn() ? `<span class="log guide">${guideText()}</span>` : `<span class="log">${esc(g.log[g.log.length - 1] || '')}</span>`}
     <button class="btn ${myTurn && !ui.mode && !anythingToDo() ? 'gold glow' : 'ghost'}" id="btn-end" ${myTurn && !g.duel && !ui.mode ? '' : 'disabled'}>ターン終わり</button>`;
   $('my-field').innerHTML = fieldHTML(ME);
-  $('my-bar').innerHTML = `${whoHTML(me, esc(me.name))}${me.aim ? `<span class="aimtag">次の攻撃は${me.aim}問から</span>` : ''}${lifebox(me, 'my-life', false)}${mana(me)}<span class="cnt">山札 ${me.deck.length}</span>`;
+  $('my-bar').innerHTML = `${whoHTML(me, esc(me.name))}${fieldTag(ME)}${trapTag(ME)}${me.aim ? `<span class="aimtag">次の攻撃は${me.aim}問から</span>` : ''}${lifebox(me, 'my-life', false)}${mana(me)}<span class="cnt">山札 ${me.deck.length}</span>`;
   const n = me.hand.length;
   const w = Math.min(124, Math.floor((1000 - (n - 1) * 8) / Math.max(n, 1))); // 手札が多いときは小さくして重ねない
   $('hand').innerHTML = me.hand.map((h, i) => {
@@ -448,6 +471,10 @@ function renderTable() {
       const more = g.players[ME].field.some((c) => canJoin(c.uid) && !ui.mode.with.includes(c.uid));
       if (team.length > 1) text = `${team.length}体でいっしょに攻撃！ 攻撃力の合計 ${team.reduce((n, c) => n + G.atkOf(c), 0)}　→　あいてをタップ<small>正解したときだけ成功・次のターンは休み</small>`;
       else text = '攻撃するあいてをタップ' + (more ? '<small>なかまをタップすると いっしょに攻撃（攻撃力を合わせる）</small>' : '');
+    } else if (modeCard()?.target === 'evoBase') {
+      text = `重ねる${SUBJECTS[modeCard().s].name}のクリーチャーをタップ`;
+    } else if (modeCard()?.target === 'fuse') {
+      text = ui.mode.first == null ? 'ゆうごうする1体目をタップ' : 'ゆうごうする2体目をタップ<small>攻撃力と守備力は 2体の合計になる</small>';
     }
     hint.innerHTML = `<span class="t">${text}</span><button id="btn-cancel">やめる</button>`;
   } else hint.hidden = true;
@@ -469,6 +496,8 @@ $('s-game').addEventListener('click', (e) => {
   if (e.target.id === 'btn-cancel') { ui.mode = null; renderTable(); return; }
   if (e.target.id === 'btn-quit') { quitGame(); return; }
   if (e.target.closest('#sheet')) return;
+  const see = e.target.closest('[data-see]');
+  if (see && !ui.mode) { seeCard(see.dataset.see); return; }
   const life = e.target.closest('#opp-life');
   if (life && ui.mode?.kind === 'attack' && targetSet().has('life')) { doAttack(ui.mode.uid, 'life'); return; }
   const el = e.target.closest('.card[data-uid]');
@@ -485,7 +514,12 @@ $('s-game').addEventListener('click', (e) => {
     }
     if (targetSet().has(uid)) {
       if (ui.mode.kind === 'attack') doAttack(ui.mode.uid, uid, ui.mode.with);
-      else doPlay(ui.mode.uid, uid);
+      else if (modeCard()?.target === 'fuse') {
+        // ゆうごう：2体えらぶ（1体目をもう一度タップで えらびなおし）
+        if (ui.mode.first == null) { ui.mode.first = uid; renderTable(); }
+        else if (ui.mode.first === uid) { ui.mode.first = null; renderTable(); }
+        else doPlay(ui.mode.uid, ui.mode.first, uid);
+      } else doPlay(ui.mode.uid, uid);
     }
     return;
   }
@@ -499,7 +533,7 @@ function openSheet(uid, where) {
     const chk = G.canPlay(g, ME, uid);
     if (g.active !== ME) why = 'あなたの番になったら出せる';
     else if (!chk.ok) why = chk.why;
-    else btn = `<button class="btn gold big" data-do="play">${CARD[id].target ? '出す（ねらいをえらぶ）' : '出す'}</button>`;
+    else btn = `<button class="btn gold big" data-do="play">${CARD[id].trap ? 'ふせる' : CARD[id].target === 'fuse' ? '出す（2体をえらぶ）' : CARD[id].target === 'evoBase' ? '出す（重ねる相手をえらぶ）' : CARD[id].target ? '出す（ねらいをえらぶ）' : '出す'}</button>`;
   } else {
     const f = G.findCreature(g, uid); id = f.c.id; fc = f.c;
     if (where === 'my-field') {
@@ -510,7 +544,7 @@ function openSheet(uid, where) {
   const c = CARD[id];
   const sheet = $('sheet');
   sheet.hidden = false;
-  const stat = c.type === 'creature' ? `${SUBJECTS[c.s].name}のクリーチャー<br>攻撃力 <b>${fc ? G.atkOf(fc) : c.atk}</b>　守備力 <b>${fc ? G.defOf(fc) : c.def}</b>　マナ ${c.cost}` : `${SUBJECTS[c.s].name}の呪文　マナ ${c.cost}`;
+  const stat = statLine(c, fc);
   sheet.innerHTML = `${cardHTML(id, { fc })}
     <div class="side"><h3>${c.name}</h3><p>${stat}</p>
     <p>${cardText(c)}</p>${why ? `<p class="why">${why}</p>` : ''}${btn}<button class="btn ghost" data-do="close">とじる</button></div>`;
@@ -528,8 +562,22 @@ function openSheet(uid, where) {
   };
 }
 function closeSheet() { $('sheet').hidden = true; }
+function statLine(c, fc) {
+  const subj = subjectsOf(c).map((k) => SUBJECTS[k].name).join('・');
+  if (c.fusion) return `${subj}の ゆうごう体` + (fc ? `<br>攻撃力 <b>${G.atkOf(fc)}</b>　守備力 <b>${G.defOf(fc)}</b>` : '');
+  if (c.type === 'creature') return `${subj}のクリーチャー<br>攻撃力 <b>${fc ? G.atkOf(fc) : c.atk}</b>　守備力 <b>${fc ? G.defOf(fc) : c.def}</b>　マナ ${c.cost}`;
+  return `${subj}の${c.trap ? 'わな' : c.fx === 'field' ? 'フィールド' : '呪文'}　マナ ${c.cost}`;
+}
+// ふせた わな・おいてあるフィールドの中身を見る
+function seeCard(id) {
+  const c = CARD[id], sheet = $('sheet');
+  sheet.hidden = false;
+  sheet.innerHTML = `${cardHTML(id)}<div class="side"><h3>${c.name}</h3><p>${statLine(c, null)}</p><p>${cardText(c)}</p><button class="btn ghost" data-do="close">とじる</button></div>`;
+  sheet.onclick = (e) => { if (e.target.closest('[data-do]') || e.target === sheet) closeSheet(); };
+}
 
-function doPlay(uid, target) { ui.mode = null; doAction(ME, { k: 'play', u: uid, t: target }); }
+// target2：ゆうごうの2体目（x に入れて送る。Firebase のきまりを変えないため）
+function doPlay(uid, target, target2 = null) { ui.mode = null; doAction(ME, target2 != null ? { k: 'play', u: uid, t: target, x: String(target2) } : { k: 'play', u: uid, t: target }); }
 function doAttack(uid, target, helpers = []) { ui.mode = null; doAction(ME, helpers.length ? { k: 'atk', u: uid, t: target, x: helpers.join(',') } : { k: 'atk', u: uid, t: target }); }
 
 // ライフ・場のクリーチャーの数（反映の前後をくらべて、数字と音を出す）
@@ -561,6 +609,7 @@ function schedule(fn, ms) { clearTimeout(T.cpu); T.cpu = setTimeout(fn, ms * spe
 
 function update() {
   if (!g) return;
+  for (const id of g.fused?.[ME] || []) CU.noteFused(id); // 自分が作った ゆうごう体は ずかんにのる
   renderTable();
   if (g.duel) { renderDuel(); return; }
   hideDuel();
@@ -574,7 +623,7 @@ function update() {
 function cpuStep() {
   if (!g || mode !== 'cpu' || g.duel || g.active !== OPP || g.phase !== 'main') return;
   const a = cpuNext(g, OPP);
-  if (a.type === 'play') doAction(OPP, { k: 'play', u: a.uid, t: a.target });
+  if (a.type === 'play') doAction(OPP, a.target2 != null ? { k: 'play', u: a.uid, t: a.target, x: String(a.target2) } : { k: 'play', u: a.uid, t: a.target });
   else if (a.type === 'attack') doAction(OPP, a.helpers?.length ? { k: 'atk', u: a.uid, t: a.target, x: a.helpers.join(',') } : { k: 'atk', u: a.uid, t: a.target });
   else doAction(OPP, { k: 'end' });
 }
@@ -623,6 +672,12 @@ function duelHead(d, view) {
   } else {
     const c = CARD[d.card];
     left = cardHTML(c.id, { mini: true });
+    // ゆうごう：材料2体 → できる ゆうごう体
+    const m1 = c.fx === 'fuse' ? G.findCreature(g, d.target)?.c : null, m2 = c.fx === 'fuse' ? G.findCreature(g, d.target2)?.c : null;
+    if (m1 && m2) {
+      const f = G.fuseStats(m1, m2);
+      left = `${cardHTML(m1.id, { mini: true, fc: m1 })}<div class="vs">＋</div>${cardHTML(m2.id, { mini: true, fc: m2 })}<div class="vs">→</div>${cardHTML(f.id, { mini: true, fc: { atk: f.atk, def: f.def } })}`;
+    }
     const n = d.total > 1 ? ` ${d.done + 1}/${d.total}問目` : '';
     msg = `${d.by === ME ? 'あなた' : esc(by.name)}の呪文「${c.name}」${n}<small>${spellHint(c)}</small>`;
   }
@@ -650,6 +705,8 @@ function spellHint(c) {
     case 'teamUp': return `正解なら全員の攻撃力 ＋${v}・まちがえたら ＋${h}`;
     case 'copy': return 'まちがえるとコピーされる・正解すればコピーは半分の強さ';
     case 'allSeal': return 'まちがえると全員 次のターン攻撃できない・正解すれば攻撃力半分';
+    case 'fuse': return `正解なら 2体の合計 ＋${v}・まちがえても合体はできる`;
+    case 'field': return `正解なら攻撃力 ＋${v}・まちがえたら ＋${h}`;
   }
   return '';
 }
@@ -747,7 +804,7 @@ function renderDuel() {
   }
   box.innerHTML = `${duelHead(d, 'wait')}<div class="res">${big}
     <div class="qa">${esc(d.q.q)}<br>${inputLine}答え <b>${esc(showAnswer(d.q))}</b></div>
-    <div class="lines">${o.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div></div>`;
+    <div class="lines">${o.lines.map((l) => `<div>${esc(l)}</div>`).join('')}${newFusion(d, o)}</div></div>`;
   if (d.kind === 'attack' ? !d.ans[ME].correct : (!d.correct && !self && d.answerer === ME)) box.classList.add('shake');
   // 結果を見せたら、それぞれの画面で反映する（反映は入力なしで決まるので2台で同じ）
   const h = g.history.length;
@@ -758,6 +815,12 @@ function renderDuel() {
     update();
     pops(before);
   }, 3200);
+}
+
+// はじめて作った ゆうごう体は、ずかんにのるお知らせを出す
+function newFusion(d, o) {
+  const f = d.by === ME ? o.fx.find((e) => e.t === 'fuse') : null;
+  return f && !CU.hasFused(f.id) ? `<div class="newf">「${CARD[f.id].name}」が ずかんにのった！</div>` : '';
 }
 
 // ---------- 勝敗・ふりかえり ----------

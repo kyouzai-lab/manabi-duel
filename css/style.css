@@ -673,3 +673,33 @@ html, body { font-family: var(--ui); }
 .rule .cd.foe { background: linear-gradient(160deg, #7a2b45, #44101f); }
 .rule .num s { font-size: 24px; color: var(--sub); }
 .rule .num strong { font-size: 40px; font-weight: 900; color: var(--gold2); text-shadow: 0 0 16px #d9b66088; }
+
+/* ---------- 第3弾（2026-12-25）：わな・フィールド・ゆうごう体 ---------- */
+.traptag, .fieldtag { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 800; padding: 3px 11px; border-radius: 99px; border: 1px solid var(--gold); color: var(--gold2); background: #0d1340; white-space: nowrap; flex: none; }
+.traptag i { width: 11px; height: 15px; border-radius: 2px; border: 1px solid var(--gold2); background: repeating-linear-gradient(45deg, var(--gold) 0 2px, #2b2a66 2px 4px); }
+.traptag.mine, .fieldtag { cursor: pointer; }
+.fieldtag { border-color: var(--c); color: #fff; background: color-mix(in srgb, var(--c) 38%, #0d1340); }
+.fieldtag i { width: 9px; height: 9px; transform: rotate(45deg); background: var(--c); border: 1px solid #fff; }
+/* フィールドがおいてある側の場に、教科の色のしきものを出す */
+.field.fld::before { content: ""; position: absolute; left: 170px; right: 170px; top: 0; bottom: 0; border-radius: 18px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--fc) 80%, transparent); background: color-mix(in srgb, var(--fc) 13%, transparent); }
+/* 絵がまだないカード：教科の紋章 */
+.card .art .noart { display: flex; gap: 6%; align-items: center; justify-content: center; width: 100%; height: 100%; background: #0e1638; }
+.card .art .noart i { width: 40%; aspect-ratio: 1; border-radius: 50%; background-size: cover; background-position: center; opacity: .6; }
+/* ゆうごう体：ふちが教科の色（ちがう教科は2色） */
+.card.fusion { background: linear-gradient(145deg, #fff, var(--c) 42%, var(--c2, var(--cl)) 100%); }
+.card .orb.two { font-size: .5em; letter-spacing: -.06em; background: linear-gradient(135deg, var(--c) 50%, var(--c2) 50%); }
+.card.mini .orb.two { font-size: .56em; }
+.pk-rar.F { color: #cdbfff; }
+.duel .lines .newf { margin-top: 6px; color: var(--gold2); font-weight: 900; }
+/* ずかん：「ゆうごう」のページがふえたので、上の行をつめる（パックのボタンがあっても「もどる」がはみ出さない） */
+#s-zukan .dk-top { gap: 8px; }
+#s-zukan .dk-top h2 { margin-right: 0; font-size: 24px; }
+#s-zukan .dk-subj { gap: 4px; }
+#s-zukan .dk-top .pill { font-size: 12px; padding: 3px 7px; }
+#s-zukan .dk-top .btn { padding: 0 11px; }
+#s-zukan .dk-count small { display: none; }
+
+/* 名前が長いカード（12字から）は、コストのしるしにかぶらないように字を小さくする */
+.card .nm.long { font-size: calc(.5em * 11 / var(--nl, 11)); }
+.card.mini .nm.long { font-size: calc(.72em * 12 / var(--nl, 12)); }

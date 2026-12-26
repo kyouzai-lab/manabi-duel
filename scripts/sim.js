@@ -4,7 +4,7 @@ import { cpuNext, cpuPick, cpuAnswer } from '../js/cpu.js';
 import { fresh, autoDeck, MAX_COPY } from '../js/collection.js';
 import { CARDS } from '../js/cards.js';
 
-// デッキ：random=いまのランダム（カード集めなし） / base=基本カードだけ / old=前の80枚ぜんぶ / v120=第2弾より前の120枚ぜんぶ / full=160枚ぜんぶそろった
+// デッキ：random=いまのランダム（カード集めなし） / base=基本カードだけ / old=前の80枚ぜんぶ / v120=第2弾より前の120枚ぜんぶ / v160=第3弾より前の160枚ぜんぶ / new3=基本＋第3弾だけ / full=200枚ぜんぶそろった
 //   node scripts/sim.js 500 base full  … A は基本カードだけ、B は全部そろった
 //   TURNS=10 node scripts/sim.js 500 full full  … みじかい試合（10ターン）
 const MODE = [process.argv[3] || 'random', process.argv[4] || process.argv[3] || 'random'];
@@ -12,7 +12,9 @@ const FULL = fresh(); for (const c of CARDS) FULL.own[c.id] = MAX_COPY;
 const BASE = fresh();
 const OLD = fresh(); for (const c of CARDS) if (!c.pack) OLD.own[c.id] = MAX_COPY; // パック用（2026-11-29）より前の80枚
 const V120 = fresh(); for (const c of CARDS) if (!/c2[2-8]$|s1[0-2]$/.test(c.id)) V120.own[c.id] = MAX_COPY; // 第2弾（2026-12-02）より前
-const deckFor = (mode, subj) => (mode === 'random' ? null : autoDeck(mode === 'full' ? FULL : mode === 'old' ? OLD : mode === 'v120' ? V120 : BASE, subj));
+const V160 = fresh(); for (const c of CARDS) if (!/c(29|3[0-4])$|s1[3-6]$/.test(c.id)) V160.own[c.id] = MAX_COPY; // 第3弾（2026-12-25）より前
+const NEW3 = fresh(); for (const c of CARDS) if (/c(29|3[0-4])$|s1[3-6]$/.test(c.id)) NEW3.own[c.id] = MAX_COPY; // 基本＋第3弾だけ
+const deckFor = (mode, subj) => (mode === 'random' ? null : autoDeck(mode === 'full' ? FULL : mode === 'old' ? OLD : mode === 'v120' ? V120 : mode === 'v160' ? V160 : mode === 'new3' ? NEW3 : BASE, subj));
 
 const SUBJ = ['算', '社', '理', '国'];
 const N = Number(process.argv[2] || 300);
@@ -34,7 +36,7 @@ for (let k = 0; k < N; k++) {
     }
     const a = cpuNext(g, g.active);
     let ok;
-    if (a.type === 'play') ok = playCard(g, g.active, a.uid, a.target);
+    if (a.type === 'play') ok = playCard(g, g.active, a.uid, a.target, a.target2);
     else if (a.type === 'attack') ok = attack(g, g.active, a.uid, a.target, a.helpers);
     else ok = endTurn(g, g.active);
     if (!ok) throw new Error('できない行動: ' + JSON.stringify(a));

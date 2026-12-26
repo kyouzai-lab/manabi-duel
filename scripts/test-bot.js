@@ -22,8 +22,8 @@ window.__bot = setInterval(() => {
     }
     if (g.active === ME && !md.net.sending) {
       const a = cpuNext(g, ME);
-      if (a.type === 'play') md.doAction(ME, { k: 'play', u: a.uid, t: a.target });
-      else if (a.type === 'attack') md.doAction(ME, { k: 'atk', u: a.uid, t: a.target });
+      if (a.type === 'play') md.doAction(ME, a.target2 != null ? { k: 'play', u: a.uid, t: a.target, x: String(a.target2) } : { k: 'play', u: a.uid, t: a.target });
+      else if (a.type === 'attack') md.doAction(ME, a.helpers?.length ? { k: 'atk', u: a.uid, t: a.target, x: a.helpers.join(',') } : { k: 'atk', u: a.uid, t: a.target });
       else md.doAction(ME, { k: 'end' });
     }
   } catch (e) { window.__botErr = String(e); }
